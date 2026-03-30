@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Racha Pro</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <style>
+    [x-cloak] { display: none !important; }
+
+    .glass {
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+  </style>
+</head>
+
+<body class="bg-gradient-to-br from-gray-900 via-black to-gray-950 text-white min-h-screen">
+
+<div x-data="rachaApp()" x-init="init(); setTimeout(() => carregarOnline(), 100)" class="max-w-5xl mx-auto p-4 sm:p-6 space-y-5">
+
+  <!-- HEADER -->
+  <div class="flex items-center justify-between">
+    <div>
+      <h1 class="text-4xl font-black bg-gradient-to-r from-green-400 to-blue-500 bg-clip-text text-transparent">
+        ⚽ Racha das Lendas
+      </h1>
+      <p class="text-xs text-gray-400">Para saber quem é o bagre de ouro ou mvp da partida</p>
+    </div>
+
+    <span class="text-xs px-3 py-1 rounded-full flex items-center gap-2 font-semibold"
+      :class="online ? 'bg-green-600/80' : 'bg-red-600/80'">
+      <span class="w-2 h-2 bg-white rounded-full animate-pulse"></span>
+      <span x-text="online ? 'Online' : 'Offline'"></span>
+    </span>
+  </div>
+
+  <!-- ADD PLAYER -->
+  <div class="glass p-4 rounded-2xl shadow-xl">
+    <div class="flex gap-2">
+      <input x-model="novoJogador"
+        placeholder="Nome do jogador"
+        class="flex-1 p-3 rounded-xl text-black outline-none focus:ring-2 focus:ring-green-500">
+
+      <button @click="addJogador"
+        class="bg-green-500 hover:bg-green-600 active:scale-95 px-5 rounded-xl text-xl shadow">
+        +
+      </button>
+    </div>
+  </div>
+
+  <!-- TIMES -->
+  <div class="glass p-4 rounded-2xl shadow-xl space-y-4">
+
+    <div class="flex flex-wrap gap-2 items-center">
+      <input x-model="qtdTimes" type="number"
+        placeholder="Qtd times"
+        class="p-3 text-black rounded-xl w-36">
+
+      <button @click="gerarTimes"
+        class="bg-blue-500 hover:bg-blue-600 px-4 py-2 rounded-xl shadow">
+        Gerar Times
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <template x-for="time in times" :key="time.id">
+        <div class="bg-gradient-to-br from-gray-800 to-gray-900 p-4 rounded-2xl shadow border border-white/5">
+
+          <div class="flex justify-between items-center mb-2">
+            <h2 class="font-semibold" x-text="time.nome"></h2>
+            <span class="text-xs bg-black/40 px-2 py-1 rounded-full"
+              x-text="(time.jogadores || []).length + ' jogadores'"></span>
+          </div>
+
+          <div class="max-h-44 overflow-y-auto space-y-1 pr-1">
+            <template x-for="j in jogadores" :key="j.id">
+              <label class="flex justify-between items-center text-sm px-3 py-2 rounded-lg cursor-pointer transition"
+                :class="{
+                  'bg-green-600/30': (time.jogadores || []).includes(j.id),
+                  'opacity-30': jogadorSelecionado(j.id) && !(time.jogadores || []).includes(j.id),
+                  'hover:bg-white/10': !(time.jogadores || []).includes(j.id)
+                }">
+
+                <span x-text="j.nome"></span>
+
+                <input type="checkbox"
+                  class="accent-green-500"
+                  :checked="(time.jogadores || []).includes(j.id)"
+                  :disabled="jogadorSelecionado(j.id) && !(time.jogadores || []).includes(j.id)"
+                  @change="togglePlayer(time.id, j.id)">
+              </label>
+            </template>
+          </div>
+
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- START GAME -->
+  <div class="glass p-4 rounded-2xl shadow flex flex-wrap items-center gap-2 justify-center">
+
+    <select x-model="timeA" class="text-black p-2 rounded-xl">
+      <template x-for="t in times">
+        <option :value="t.id" x-text="t.nome"></option>
+      </template>
+    </select>
+
+    <span class="text-lg">vs</span>
+
+    <select x-model="timeB" class="text-black p-2 rounded-xl">
+      <template x-for="t in times">
+        <option :value="t.id" x-text="t.nome"></option>
+      </template>
+    </select>
+
+    <button @click="startGame"
+      class="bg-green-500 hover:bg-green-600 px-5 py-2 rounded-xl shadow">
+      Start
+    </button>
+  </div>
+
+  <span x-show="modoRei"
+    class="text-xs bg-purple-600 px-3 py-1 rounded-full">
+    👑 Rei da Quadra
+  </span>
+
+  <!-- GAME -->
+  <template x-if="jogo">
+    <div class="bg-gray-800/90 p-6 rounded-2xl shadow-lg text-center space-y-4">
+
+      <div class="text-3xl sm:text-4xl font-bold">
+        <span x-text="jogo.a.nome"></span>
+        <span class="mx-2" x-text="jogo.golsA"></span>
+        x
+        <span class="mx-2" x-text="jogo.golsB"></span>
+        <span x-text="jogo.b.nome"></span>
+      </div>
+
+      <div class="flex justify-center gap-4">
+        <button @click="abrirGol('A')" class="bg-blue-500 px-6 py-3 rounded-2xl text-xl">⚽</button>
+        <button @click="abrirGol('B')" class="bg-red-500 px-6 py-3 rounded-2xl text-xl">⚽</button>
+      </div>
+
+      <button @click="finalizarJogo"
+        class="bg-yellow-500 px-6 py-2 rounded-xl">
+        Finalizar jogo
+      </button>
+    </div>
+  </template>
+
+  <!-- CLASSIFICAÇÃO -->
+  <div class="glass p-4 rounded-2xl space-y-2">
+    <h2 class="text-lg font-semibold">🏆 Classificação</h2>
+
+    <template x-for="t in [...times].sort((a,b)=>b.v-a.v)" :key="t.id">
+      <div class="flex justify-between bg-gray-700 p-3 rounded-xl">
+        <span x-text="t.nome"></span>
+        <div class="flex gap-2 text-sm">
+          <span class="bg-green-600 px-2 rounded">V: <span x-text="t.v"></span></span>
+          <span class="bg-gray-500 px-2 rounded">E: <span x-text="t.e"></span></span>
+          <span class="bg-red-600 px-2 rounded">D: <span x-text="t.d"></span></span>
+        </div>
+      </div>
+    </template>
+
+    <button @click="encerrarRacha"
+      class="w-full bg-purple-600 hover:bg-purple-700 mt-3 p-3 rounded-xl font-semibold">
+      Encerrar Racha
+    </button>
+  </div>
+
+  <!-- RANKING GLOBAL -->
+  <div class="glass p-4 rounded-2xl space-y-3">
+    <h2 class="text-lg font-semibold">🌍 Ranking Global</h2>
+
+    <div>
+      <h3 class="text-sm text-gray-400">⚽ Artilheiros</h3>
+      <template x-for="g in rankingGlobal.gols.slice(0,5)">
+        <div class="flex justify-between bg-gray-700 p-2 rounded">
+          <span x-text="g[0]"></span>
+          <span x-text="g[1]"></span>
+        </div>
+      </template>
+    </div>
+
+    <div>
+      <h3 class="text-sm text-gray-400">🎯 Assistências</h3>
+      <template x-for="a in rankingGlobal.assistencias.slice(0,5)">
+        <div class="flex justify-between bg-gray-700 p-2 rounded">
+          <span x-text="a[0]"></span>
+          <span x-text="a[1]"></span>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- HISTÓRICO -->
+  <div class="glass p-4 rounded-2xl space-y-3">
+    <h2 class="text-lg font-semibold">📜 Histórico</h2>
+
+    <template x-for="p in (partidas.length ? partidas : historico.flatMap(r => r.partidas || [])).slice().reverse()" :key="p.data">
+      <div class="bg-gray-800 p-4 rounded-xl">
+
+        <div class="flex justify-between">
+          <div class="font-bold">
+            <span x-text="p.timeA"></span>
+            <span class="mx-2 text-green-400" x-text="p.placar"></span>
+            <span x-text="p.timeB"></span>
+          </div>
+
+          <span class="text-xs text-gray-400"
+            x-text="new Date(p.data).toLocaleTimeString()"></span>
+        </div>
+
+      </div>
+    </template>
+  </div>
+  <button @click="enviarWhatsApp()"
+    class="w-full bg-green-500 hover:bg-green-600 p-3 rounded-xl font-semibold">
+    📲 Compartilhar no WhatsApp
+  </button>
+
+  <!-- MODAL -->
+  <div x-show="modal" x-cloak
+       class="fixed inset-0 bg-black/70 flex items-center justify-center">
+
+    <div class="bg-gray-800 p-4 rounded-2xl w-full max-w-sm space-y-2">
+
+      <template x-if="modal?.tipo === 'gol'">
+        <div>
+          <h2 class="mb-2">Quem fez o gol?</h2>
+
+          <template x-for="j in jogadoresDoTime">
+            <button @click="selecionarGol(j.id)"
+              class="w-full bg-blue-500 p-2 rounded mb-1 text-left"
+              x-text="j.nome"></button>
+          </template>
+
+          <button @click="modal=null"
+            class="w-full bg-gray-600 mt-2 p-2 rounded">
+            Cancelar
+          </button>
+        </div>
+      </template>
+
+      <template x-if="modal?.tipo === 'assist'">
+        <div>
+          <h2 class="mb-2">Assistência?</h2>
+
+          <button @click="selecionarAssist(null)"
+            class="w-full bg-gray-500 p-2 rounded mb-1">
+            Sem assistência
+          </button>
+
+          <template x-for="j in jogadores">
+            <button @click="selecionarAssist(j.id)"
+              class="w-full bg-yellow-500 p-2 rounded mb-1 text-left"
+              x-text="j.nome"></button>
+          </template>
+
+          <button @click="modal=null"
+            class="w-full bg-gray-600 mt-2 p-2 rounded">
+            Cancelar
+          </button>
+        </div>
+      </template>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- LOADING -->
+<div x-show="loading" x-cloak
+  class="fixed inset-0 bg-black/70 flex items-center justify-center">
+  <div class="bg-gray-800 px-6 py-4 rounded-xl animate-pulse">
+    Carregando...
+  </div>
+</div>
+
+<script>
+function rachaApp() {
+  return {
+    novoJogador: '',
+    qtdTimes: 0,
+    jogadores: [],
+    times: [],
+    jogo: null,
+    gols: {},
+    assistencias: {},
+    modal: null,
+    jogadoresDoTime: [],
+    timeA: null,
+    timeB: null,
+    API_URL: 'https://script.google.com/macros/s/AKfycbwx4dKL3uuf7BO1i2ttnhymjHc7eTLOVeoTejClipXLfHxMmNw6mFEBinrDSpP8OD7nRA/exec',
+    loading: false,
+    online: navigator.onLine,
+    partidas: [],
+    historico: [],
+    filaTimes: [],
+    modoRei: true,
+    resumoBackend: '',
+    rankingGlobal: {
+        gols: [],
+        assistencias: [],
+        times: []
+    },
+    init() {
+        // carregar local primeiro
+        const saved = localStorage.getItem('racha_pro');
+
+        if (saved) {
+            const data = JSON.parse(saved);
+
+            this.jogadores = data.jogadores || [];
+            this.times = data.times || [];
+            this.partidas = data.partidas || [];
+            this.gols = data.gols || {};
+            this.assistencias = data.assistencias || {};
+            this.filaTimes = data.filaTimes || [];
+            this.modoRei = data.modoRei ?? true;
+        }
+
+        // salvar automaticamente sempre que algo mudar
+        this.$watch(
+            () => ({
+                jogadores: this.jogadores,
+                times: this.times,
+                partidas: this.partidas,
+                gols: this.gols,
+                assistencias: this.assistencias,
+                filaTimes: this.filaTimes,
+                modoRei: this.modoRei
+            }),
+            (value) => {
+                localStorage.setItem('racha_pro', JSON.stringify(value));
+            },
+            { deep: true }
+        );
+    },
+
+    addJogador() {
+      if (!this.novoJogador) return;
+      this.jogadores.push({ id: crypto.randomUUID(), nome: this.novoJogador });
+      this.novoJogador = '';
+    },
+
+    buscarNome(id) {
+        const j = this.historico
+            .flatMap(r => r.jogadores)
+            .find(j => j.id == id);
+
+        return j ? j.nome : 'Desconhecido';
+    },
+
+    gerarTimes() {
+        this.times = [];
+        for (let i = 1; i <= this.qtdTimes; i++) {
+            this.times.push({ id: i, nome: `Time ${i}`, jogadores: [], v:0,e:0,d:0 });
+        }
+
+        // 🔥 IMPORTANTE
+        this.filaTimes = [...this.times];
+    },
+
+    jogadorSelecionado(id) {
+      return this.times.some(t => t.jogadores.includes(id));
+    },
+
+    togglePlayer(tid, jid) {
+      const t = this.times.find(t => t.id === tid);
+      if (this.jogadorSelecionado(jid) && !t.jogadores.includes(jid)) return;
+
+      if (t.jogadores.includes(jid)) {
+        t.jogadores = t.jogadores.filter(j => j !== jid);
+      } else {
+        t.jogadores.push(jid);
+      }
+    },
+
+    startGame() {
+        if (this.modoRei) {
+            const a = this.filaTimes[0];
+            const b = this.filaTimes[1];
+
+            if (!a || !b) return;
+
+            this.jogo = { a, b, golsA:0, golsB:0 };
+            return;
+        }
+
+      const a = this.times.find(t => t.id == this.timeA);
+      const b = this.times.find(t => t.id == this.timeB);
+      if (!a || !b || a.id === b.id) return alert('Escolha dois times diferentes');
+      this.jogo = { a,b,golsA:0,golsB:0 };
+    },
+
+    abrirGol(lado) {
+      const time = lado === 'A' ? this.jogo.a : this.jogo.b;
+      this.jogadoresDoTime = this.jogadores.filter(j => time.jogadores.includes(j.id));
+      this.modal = { tipo: 'gol', lado };
+    },
+
+    selecionarGol(jid) {
+      this.modal = { tipo: 'assist', jogadorGol: jid };
+    },
+
+    selecionarAssist(jid) {
+        const jogadorGol = this.jogadores.find(j => j.id == this.modal.jogadorGol);
+
+        if (!this.jogo.eventos) this.jogo.eventos = [];
+
+        this.jogo.eventos.push({
+            jogador: jogadorGol.nome,
+            assist: jid ? this.jogadores.find(j => j.id == jid)?.nome : null,
+            time: this.jogo.a.jogadores.includes(jogadorGol.id) ? 'A' : 'B'
+        });
+
+        // gols
+        this.gols[jogadorGol.nome] = (this.gols[jogadorGol.nome] || 0) + 1;
+
+        // assist
+        if (jid) {
+            const assist = this.jogadores.find(j => j.id == jid);
+            this.assistencias[assist.nome] = (this.assistencias[assist.nome] || 0) + 1;
+        }
+
+        if (this.jogo.a.jogadores.includes(jogadorGol.id)) this.jogo.golsA++;
+        else this.jogo.golsB++;
+
+        this.modal = null;
+    },
+
+    salvarLocal() {
+        const payload = {
+            jogadores: this.jogadores,
+            times: this.times,
+            partidas: this.partidas,
+            gols: this.gols,
+            assistencias: this.assistencias,
+            filaTimes: this.filaTimes,
+            modoRei: this.modoRei
+        };
+
+        localStorage.setItem('racha_pro', JSON.stringify(payload));
+    },
+
+    finalizarJogo() {
+        const j = this.jogo;
+
+        if (this.modoRei && j.golsA !== j.golsB) {
+            const vencedor = j.golsA > j.golsB ? j.a : j.b;
+            const perdedor = j.golsA > j.golsB ? j.b : j.a;
+
+            this.filaTimes = this.filaTimes.filter(t => t.id !== perdedor.id);
+            this.filaTimes.push(perdedor);
+        }
+
+        if (j.golsA > j.golsB) { j.a.v++; j.b.d++; }
+        else if (j.golsB > j.golsA) { j.b.v++; j.a.d++; }
+        else { j.a.e++; j.b.e++; }
+
+        // salvar histórico
+        this.partidas.push({
+            timeA: j.a.nome,
+            timeB: j.b.nome,
+            placar: `${j.golsA}x${j.golsB}`,
+            eventos: j.eventos || [],
+            data: new Date().toISOString()
+        });
+
+        this.jogo = null;
+        this.salvarLocal();
+    },
+
+    encerrarRacha() {
+        const rankingGols = Object.entries(this.gols).sort((a,b)=>b[1]-a[1]);
+        const rankingAssist = Object.entries(this.assistencias).sort((a,b)=>b[1]-a[1]);
+        const rankingTimes = [...this.times].sort((a,b)=>b.v-a.v);
+
+        const payload = {
+            jogadores: this.jogadores,
+            times: this.times,
+            partidas: this.partidas,
+            gols: this.gols,
+            assistencias: this.assistencias,
+            data: new Date().toISOString()
+        };
+
+        this.salvarOnline(payload);
+
+        console.clear();
+        console.log('🏆 Artilheiros:', rankingGols);
+        console.log('🎯 Assistências:', rankingAssist);
+        console.log('⚽ Times:', rankingTimes);
+
+        alert('Racha encerrado e salvo online!');
+    },
+
+    salvarOnline(payload) {
+        if (!this.online) return;
+
+        this.loading = true;
+
+        fetch(this.API_URL, {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        })
+        .then(() => this.loading = false)
+        .catch(() => this.loading = false);
+        },
+
+        async carregarOnline() {
+            if (!this.online) return;
+
+            this.loading = true;
+
+            try {
+                const res = await fetch(this.API_URL);
+                const data = await res.json();
+
+                // jogadores persistentes
+                if (!this.jogadores.length) {
+                    this.jogadores = data.jogadores || [];
+                }
+
+                // histórico completo
+                this.historico = data.rachas || [];
+                this.resumoBackend = data.resumo || '';
+                console.log("HISTORICO:", this.historico);
+
+                const ultimo = this.historico[this.historico.length - 1];
+
+                if (ultimo) {
+                    // restaurar estado
+                    this.times = Array.isArray(ultimo.times) ? ultimo.times.map(t => ({
+                        id: t.id,
+                        nome: t.nome,
+                        jogadores: t.jogadores || [],
+                        v: t.v || 0,
+                        e: t.e || 0,
+                        d: t.d || 0,
+                    })): [];
+                    this.partidas = Array.isArray(ultimo.partidas) ? ultimo.partidas : [];
+                    this.gols = ultimo.gols || {};
+                    this.assistencias = ultimo.assistencias || {};
+
+                    // restaurar fila modo rei
+                    this.filaTimes = [...this.times];
+                }
+
+                // ranking vindo do backend
+                const ranking = data.ranking || { gols: {}, assistencias: {} };
+
+                this.rankingGlobal = {
+                    gols: Object.entries(ranking.gols).sort((a,b)=>b[1]-a[1]),
+                    assistencias: Object.entries(ranking.assistencias).sort((a,b)=>b[1]-a[1]),
+                    times: []
+                };
+
+            } catch (e) {
+                console.error(e);
+            }
+
+            this.loading = false;
+        },
+
+    gerarResumoWhatsApp(racha) {
+        if (!racha) return '';
+
+        let texto = `⚽ *Racha Pro*\n\n`;
+        texto += `📅 ${new Date(racha.data).toLocaleString()}\n\n`;
+
+        (racha.partidas || []).forEach(p => {
+            texto += `🏆 *${p.timeA} ${p.placar} ${p.timeB}*\n`;
+
+            const gols = {};
+            const assists = {};
+
+            (p.eventos || []).forEach(e => {
+                gols[e.jogador] = (gols[e.jogador] || 0) + 1;
+            });
+
+            texto += `⚽ Gols:\n`;
+            Object.entries(gols).forEach(([nome, qtd]) => {
+                texto += `- ${nome} ${'⚽'.repeat(qtd)}\n`;
+            });
+
+            texto += `\n`;
+        });
+
+        return texto;
+    },
+
+    enviarWhatsApp() {
+        if (!this.resumoBackend) {
+            return alert('Sem resumo disponível');
+        }
+
+        const url = `https://wa.me/?text=${encodeURIComponent(this.resumoBackend)}`;
+        window.open(url, '_blank');
+    }
+
+    }
+}
+</script>
+
+</body>
+</html>
