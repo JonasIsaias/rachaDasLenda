@@ -1,5 +1,5 @@
 """Abre o app num emulador, joga uma partida e fotografa as telas."""
-import json, re, subprocess, sys, time, base64, os
+import json, os, re, subprocess, time
 
 PACOTE = "com.jonasisaias.racha"
 SAIDA = "capturas"

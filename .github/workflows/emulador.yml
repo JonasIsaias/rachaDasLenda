@@ -37,15 +37,3 @@ jobs:
         with:
           name: capturas
           path: capturas
-      - name: Fotos no log
-        if: always()
-        run: |
-          pip install --break-system-packages -q pillow
-          python3 - <<'P'
-          import glob,io,base64
-          from PIL import Image
-          for f in sorted(glob.glob('capturas/*.png')):
-              i=Image.open(f).convert('RGB'); i.thumbnail((540,1200)); b=io.BytesIO(); i.save(b,'JPEG',quality=72)
-              t=base64.b64encode(b.getvalue()).decode()
-              print('IMG',f.split('/')[-1][:-4]); [print('B64',t[k:k+2000]) for k in range(0,len(t),2000)]
-          P
