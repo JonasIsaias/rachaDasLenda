@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,65 +44,77 @@ fun TelaConfig(vm: AppVM) {
     ) { uri -> if (uri != null) restaurar = vm.lerBackup(uri) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margensLista()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Titulo("Fim da partida")
-        Chave("Acabar por tempo", c.fimPorTempo) { v -> mudar { it.copy(fimPorTempo = v) } }
-        if (c.fimPorTempo) {
-            Numero("Duração", "${c.duracaoMin} min", c.duracaoMin, 1..90) { v -> mudar { it.copy(duracaoMin = v) } }
+        CartaoVidro {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Titulo("Fim da partida")
+                Chave("Acabar por tempo", c.fimPorTempo) { v -> mudar { it.copy(fimPorTempo = v) } }
+                if (c.fimPorTempo) {
+                    Numero("Duração", "${c.duracaoMin} min", c.duracaoMin, 1..90) { v -> mudar { it.copy(duracaoMin = v) } }
+                }
+                Chave("Acabar por gols", c.fimPorGols) { v -> mudar { it.copy(fimPorGols = v) } }
+                if (c.fimPorGols) {
+                    Numero("Gols para vencer", "${c.limiteGols}", c.limiteGols, 1..20) { v -> mudar { it.copy(limiteGols = v) } }
+                }
+                if (c.fimPorTempo && c.fimPorGols) Text("Vale o que acontecer primeiro.", style = MaterialTheme.typography.bodySmall)
+                Chave("Som e vibração no fim do tempo", c.avisoSonoro) { v -> mudar { it.copy(avisoSonoro = v) } }
+            }
         }
-        Chave("Acabar por gols", c.fimPorGols) { v -> mudar { it.copy(fimPorGols = v) } }
-        if (c.fimPorGols) {
-            Numero("Gols para vencer", "${c.limiteGols}", c.limiteGols, 1..20) { v -> mudar { it.copy(limiteGols = v) } }
-        }
-        if (c.fimPorTempo && c.fimPorGols) Text("Vale o que acontecer primeiro.", style = MaterialTheme.typography.bodySmall)
-        Chave("Som e vibração no fim do tempo", c.avisoSonoro) { v -> mudar { it.copy(avisoSonoro = v) } }
-
-        HorizontalDivider()
-        Titulo("Quando empatar")
-        RegraEmpate.entries.forEach { regra ->
-            Row(
-                Modifier.fillMaxWidth().clickable { mudar { it.copy(regraEmpate = regra) } },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = regra == c.regraEmpate,
-                    onClick = { mudar { it.copy(regraEmpate = regra) } },
-                )
-                Column {
-                    Text(regra.titulo, style = MaterialTheme.typography.bodyLarge)
-                    Text(regra.descricao, style = MaterialTheme.typography.bodySmall)
+        CartaoVidro {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Titulo("Quando empatar")
+                RegraEmpate.entries.forEach { regra ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { mudar { it.copy(regraEmpate = regra) } },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = regra == c.regraEmpate,
+                            onClick = { mudar { it.copy(regraEmpate = regra) } },
+                        )
+                        Column {
+                            Text(regra.titulo, style = MaterialTheme.typography.bodyLarge)
+                            Text(regra.descricao, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
-
-        HorizontalDivider()
-        Titulo("Quem vence")
-        Numero(
-            "Limite de vitórias seguidas",
-            if (c.limiteVitorias == 0) "Sem limite" else "${c.limiteVitorias}",
-            c.limiteVitorias,
-            0..20,
-        ) { v -> mudar { it.copy(limiteVitorias = v) } }
-
-        HorizontalDivider()
-        Titulo("Times")
-        Numero("Jogadores na linha", "${c.jogadoresLinha}", c.jogadoresLinha, 1..10) { v ->
-            mudar { it.copy(jogadoresLinha = v) }
+        CartaoVidro {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Titulo("Quem vence")
+                Numero(
+                    "Limite de vitórias seguidas",
+                    if (c.limiteVitorias == 0) "Sem limite" else "${c.limiteVitorias}",
+                    c.limiteVitorias,
+                    0..20,
+                ) { v -> mudar { it.copy(limiteVitorias = v) } }
+            }
         }
-        Text("O goleiro é fixo e não entra na conta.", style = MaterialTheme.typography.bodySmall)
-
-        HorizontalDivider()
-        Titulo("Backup")
-        OutlinedButton(
-            onClick = { salvarBackup.launch("racha-das-lendas.json") },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Salvar backup") }
-        OutlinedButton(
-            onClick = { abrirBackup.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Restaurar backup") }
+        CartaoVidro {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Titulo("Times")
+                Numero("Jogadores na linha", "${c.jogadoresLinha}", c.jogadoresLinha, 1..10) { v ->
+                    mudar { it.copy(jogadoresLinha = v) }
+                }
+                Text("O goleiro é fixo e não entra na conta.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        CartaoVidro {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Titulo("Backup")
+                BotaoVidro(
+                    onClick = { salvarBackup.launch("racha-das-lendas.json") },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Salvar backup") }
+                BotaoVidro(
+                    onClick = { abrirBackup.launch(arrayOf("*/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Restaurar backup") }
+            }
+        }
     }
 
     restaurar?.let { novo ->
@@ -136,8 +146,14 @@ private fun Numero(texto: String, exibido: String, valor: Int, faixa: IntRange, 
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        OutlinedButton(onClick = { aoMudar(valor - 1) }, enabled = valor > faixa.first) { Text("−") }
-        Text(exibido, Modifier.widthIn(min = 56.dp), textAlign = TextAlign.Center)
-        OutlinedButton(onClick = { aoMudar(valor + 1) }, enabled = valor < faixa.last) { Text("+") }
+        BotaoVidro(onClick = { aoMudar(valor - 1) }, enabled = valor > faixa.first) { Text("−") }
+        Text(
+            exibido,
+            Modifier.widthIn(min = 56.dp),
+            color = Ouro,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        BotaoVidro(onClick = { aoMudar(valor + 1) }, enabled = valor < faixa.last) { Text("+") }
     }
 }

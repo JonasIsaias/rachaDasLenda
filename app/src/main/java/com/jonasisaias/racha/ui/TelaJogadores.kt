@@ -16,11 +16,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jonasisaias.racha.AppVM
 import com.jonasisaias.racha.dados.Jogador
@@ -57,12 +58,12 @@ fun TelaJogadores(vm: AppVM, irPara: (Aba) -> Unit) {
             "Adicionar jogador",
         ) { novo = true }
     } else {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(top = LocalMargens.current.calculateTopPadding())) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = { novo = true }, modifier = Modifier.weight(1f)) { Text("Adicionar") }
+                BotaoVidro(onClick = { novo = true }, modifier = Modifier.weight(1f)) { Text("Adicionar") }
                 Button(
                     onClick = { if (racha?.times.isNullOrEmpty()) sortear() else confirmarSorteio = true },
                     enabled = presentes.size >= 2 && racha?.jogo == null,
@@ -84,24 +85,35 @@ fun TelaJogadores(vm: AppVM, irPara: (Aba) -> Unit) {
                     }) { Text("Marcar todos") }
                 }
             }
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+            LazyColumn(
+                Modifier.weight(1f),
+                contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, LocalMargens.current.calculateBottomPadding() + 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 items(d.ativos, key = { it.id }) { j ->
                     val aqui = j.id in presentes
                     val alternar = { vm.mudarRacha { Regras.marcarPresenca(it, j.id, !aqui) } }
                     Row(
-                        Modifier.fillMaxWidth().clickable { alternar() }.padding(horizontal = 8.dp),
+                        Modifier.fillMaxWidth()
+                            .vidro(LocalQuadra.current, 22.dp, if (aqui) Color(0x8C1F6B40) else TintaCartao)
+                            .clickable { alternar() }
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = aqui, onCheckedChange = { alternar() })
                         Column(Modifier.weight(1f)) {
-                            Text(j.nome, style = MaterialTheme.typography.bodyLarge)
-                            Text("Nível ${j.nivel}", style = MaterialTheme.typography.bodySmall)
+                            Text(j.nome, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "★".repeat(j.nivel) + "☆".repeat(5 - j.nivel),
+                                color = Ouro,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.semantics { contentDescription = "Nível ${j.nivel} de 5" },
+                            )
                         }
                         IconButton(onClick = { editando = j }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Editar ${j.nome}")
                         }
                     }
-                    HorizontalDivider()
                 }
             }
         }
@@ -141,7 +153,7 @@ private fun DialogoJogador(vm: AppVM, jogador: Jogador?, aoFechar: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text(if (jogador == null) "Novo jogador" else "Editar jogador") },
+        title = { DesfocarAtras(); Text(if (jogador == null) "Novo jogador" else "Editar jogador") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(

@@ -3,7 +3,6 @@ package com.jonasisaias.racha.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,7 +52,7 @@ fun TelaTimes(vm: AppVM, irPara: (Aba) -> Unit) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = margensLista(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
@@ -63,40 +60,36 @@ fun TelaTimes(vm: AppVM, irPara: (Aba) -> Unit) {
         }
         if (semTime.isNotEmpty()) {
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text("Sem time", fontWeight = FontWeight.Bold)
-                        semTime.forEach { id -> LinhaJogador(d.nome(id)) { movendo = id } }
-                    }
+                CartaoVidro {
+                    Text("Sem time", fontWeight = FontWeight.Bold)
+                    semTime.forEach { id -> LinhaJogador(d.nome(id)) { movendo = id } }
                 }
             }
         }
         items(r.times, key = { it.id }) { t ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Bolinha(t.cor)
-                        Text(
-                            t.nome,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text("${t.jogadores.size}/${d.config.jogadoresLinha}")
-                        IconButton(onClick = { editando = t }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Editar ${t.nome}")
-                        }
+            CartaoVidro {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Camisa(corDoTime(t.cor), tamanho = 34.dp)
+                    Text(
+                        t.nome,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("${t.jogadores.size}/${d.config.jogadoresLinha}")
+                    IconButton(onClick = { editando = t }) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Editar ${t.nome}")
                     }
-                    t.jogadores.forEach { id -> LinhaJogador(d.nome(id)) { movendo = id } }
                 }
+                t.jogadores.forEach { id -> LinhaJogador(d.nome(id)) { movendo = id } }
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                BotaoVidro(
                     onClick = { vm.mudarRacha(Regras::adicionarTime) },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Adicionar time") }
@@ -132,7 +125,7 @@ fun TelaTimes(vm: AppVM, irPara: (Aba) -> Unit) {
         val jogando = r.jogo?.let { it.timeA == t.id || it.timeB == t.id } == true
         AlertDialog(
             onDismissRequest = { editando = null },
-            title = { Text("Editar time") },
+            title = { DesfocarAtras(); Text("Editar time") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -141,7 +134,7 @@ fun TelaTimes(vm: AppVM, irPara: (Aba) -> Unit) {
                         label = { Text("Nome do time") },
                         singleLine = true,
                     )
-                    OutlinedButton(onClick = {
+                    BotaoVidro(onClick = {
                         val cor = ((r.time(t.id)?.cor ?: t.cor) + 1) % Regras.TOTAL_CORES
                         vm.mudarRacha { x ->
                             x.copy(times = x.times.map { if (it.id == t.id) it.copy(cor = cor) else it })
@@ -151,7 +144,7 @@ fun TelaTimes(vm: AppVM, irPara: (Aba) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Bolinha(r.time(t.id)?.cor ?: t.cor)
+                            Camisa(corDoTime(r.time(t.id)?.cor ?: t.cor))
                             Text("Trocar cor")
                         }
                     }

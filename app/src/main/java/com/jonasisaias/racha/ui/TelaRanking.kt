@@ -1,14 +1,18 @@
 package com.jonasisaias.racha.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -22,7 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jonasisaias.racha.AppVM
 import com.jonasisaias.racha.dados.Estatistica
@@ -52,7 +59,7 @@ fun TelaRanking(vm: AppVM) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margensLista()),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -70,20 +77,28 @@ fun TelaRanking(vm: AppVM) {
             }
         }
         if (lista.isEmpty()) Text("Nada por aqui ainda.")
-        lista.forEachIndexed { i, e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${i + 1}º", modifier = Modifier.width(44.dp), fontWeight = FontWeight.Bold)
-                Column(Modifier.weight(1f)) {
-                    Text(e.jogador.nome, style = MaterialTheme.typography.bodyLarge)
-                    Text("${e.jogos} ${if (e.jogos == 1) "jogo" else "jogos"}", style = MaterialTheme.typography.bodySmall)
+        val maior = lista.firstOrNull()?.let { criterio.valor(it) } ?: 1
+        if (lista.isNotEmpty()) CartaoVidro {
+            lista.forEachIndexed { i, e ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Posicao(i + 1)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(e.jogador.nome, style = MaterialTheme.typography.titleMedium)
+                        Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0x26FFFFFF), CircleShape)) {
+                            Box(
+                                Modifier.fillMaxWidth(criterio.valor(e).toFloat() / maior).height(5.dp)
+                                    .background(Ouro, CircleShape),
+                            )
+                        }
+                        Text("${e.jogos} ${if (e.jogos == 1) "jogo" else "jogos"}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text("${criterio.valor(e)}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                 }
-                Text(
-                    "${criterio.valor(e)}",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
             }
-            HorizontalDivider()
         }
     }
 }
@@ -92,24 +107,31 @@ fun TelaRanking(vm: AppVM) {
 private fun Classificacao(r: Racha) {
     if (r.times.isEmpty()) return
     Titulo("Classificação dos times")
-    Row(Modifier.fillMaxWidth()) {
-        Text("Time", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        listOf("Pts", "V", "E", "D", "SG").forEach {
-            Text(it, Modifier.width(38.dp), style = MaterialTheme.typography.labelLarge)
+    CartaoVidro {
+        Row(Modifier.fillMaxWidth()) {
+            Text("Time", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            listOf("Pts", "V", "E", "D", "SG").forEach { Celula(it) }
         }
-    }
-    Regras.classificacao(r).forEach { l ->
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Bolinha(l.time.cor)
-                Text(l.time.nome, maxLines = 1)
+        Regras.classificacao(r).forEachIndexed { i, l ->
+            HorizontalDivider(Modifier.padding(vertical = 6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text("${i + 1}", style = MaterialTheme.typography.labelLarge)
+                    Camisa(corDoTime(l.time.cor))
+                    Text(l.time.nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Celula("${l.pontos}", Ouro)
+                listOf(l.v, l.e, l.d, l.saldo).forEach { Celula("$it") }
             }
-            Text("${l.pontos}", Modifier.width(38.dp), fontWeight = FontWeight.Bold)
-            listOf(l.v, l.e, l.d, l.saldo).forEach { Text("$it", Modifier.width(38.dp)) }
         }
     }
+}
+
+@Composable
+private fun Celula(texto: String, cor: Color = Creme) {
+    Text(texto, Modifier.width(32.dp), color = cor, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
 }

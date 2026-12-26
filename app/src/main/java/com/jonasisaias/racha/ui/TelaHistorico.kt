@@ -3,14 +3,11 @@ package com.jonasisaias.racha.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,13 +37,13 @@ fun TelaHistorico(vm: AppVM) {
     }
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = margensLista(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(d.historico.asReversed(), key = { it.id }) { r ->
-            Card(Modifier.fillMaxWidth().clickable { aberto = if (aberto == r.id) null else r.id }) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(Textos.data(r.data), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            CartaoVidro(Modifier.clickable { aberto = if (aberto == r.id) null else r.id }) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(Textos.data(r.data), style = MaterialTheme.typography.titleLarge)
                     Text("${r.partidas.size} ${if (r.partidas.size == 1) "partida" else "partidas"}")
                     if (r.mvp != null) Text("🏆 MVP: ${d.nome(r.mvp)}")
                     if (r.bagre != null) Text("🐟 Bagre: ${d.nome(r.bagre)}")

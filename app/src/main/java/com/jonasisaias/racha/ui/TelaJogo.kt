@@ -13,10 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,7 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,42 +85,60 @@ private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit) {
     val fila = r.fila.mapNotNull { r.time(it) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margensLista()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (fila.size < 2) {
             Text("São necessários pelo menos dois times.")
             Button(onClick = { irPara(Aba.TIMES) }, modifier = Modifier.fillMaxWidth()) { Text("Ver times") }
         } else {
-            Titulo("Próxima partida")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                fila.take(2).forEachIndexed { i, t ->
-                    CartaoTime(d, r, t, Modifier.weight(1f)) { trocando = i }
+            CartaoVidro(raio = 30.dp) {
+                Text(
+                    "PRÓXIMA PARTIDA",
+                    style = MaterialTheme.typography.labelLarge, color = Ouro,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LadoDaPartida(d, r, fila[0], Modifier.weight(1f)) { trocando = 0 }
+                    Text("X", fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp)
+                    LadoDaPartida(d, r, fila[1], Modifier.weight(1f)) { trocando = 1 }
                 }
+                Text(
+                    regrasEmTexto(d.config),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                )
+                Button(
+                    onClick = { vm.mudarRacha { Regras.iniciar(it, System.currentTimeMillis()) } },
+                    enabled = Regras.podeIniciar(r),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                ) { Text("Começar partida", style = MaterialTheme.typography.headlineSmall) }
             }
-            Text(regrasEmTexto(d.config), style = MaterialTheme.typography.bodyMedium)
-            Button(
-                onClick = { vm.mudarRacha { Regras.iniciar(it, System.currentTimeMillis()) } },
-                enabled = Regras.podeIniciar(r),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-            ) { Text("Começar partida", style = MaterialTheme.typography.titleLarge) }
+            Titulo("Escalação")
+            Escalacao(
+                fila[0].jogadores.map { d.nome(it) }, corDoTime(fila[0].cor),
+                fila[1].jogadores.map { d.nome(it) }, corDoTime(fila[1].cor),
+            )
 
             if (fila.size > 2) {
                 Titulo("Fila")
-                fila.drop(2).forEachIndexed { i, t ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text("${i + 1}º")
-                        Bolinha(t.cor)
-                        Text(t.nome, fontWeight = FontWeight.Bold)
-                        Text(
-                            t.jogadores.joinToString { d.nome(it) },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                CartaoVidro {
+                    fila.drop(2).forEachIndexed { i, t ->
+                        Row(
+                            Modifier.padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("${i + 1}º", style = MaterialTheme.typography.titleMedium)
+                            Camisa(corDoTime(t.cor))
+                            Text(t.nome, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                t.jogadores.joinToString { d.nome(it) },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
@@ -128,11 +148,11 @@ private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit) {
             Titulo("Última partida")
             Text(Textos.placar(r.partidas.last()))
             if (Regras.podeDesfazerPartida(r)) {
-                OutlinedButton(onClick = { vm.mudarRacha(Regras::desfazerPartida) }) {
+                BotaoVidro(onClick = { vm.mudarRacha(Regras::desfazerPartida) }) {
                     Text("Reabrir e corrigir")
                 }
             }
-            OutlinedButton(
+            BotaoVidro(
                 onClick = { compartilhar(ctx, Textos.resumo(d, r)) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Compartilhar resultados") }
@@ -160,23 +180,20 @@ private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit) {
 }
 
 @Composable
-private fun CartaoTime(d: Dados, r: Racha, t: Time, modifier: Modifier, aoTrocar: () -> Unit) {
+private fun LadoDaPartida(d: Dados, r: Racha, t: Time, modifier: Modifier, aoTrocar: () -> Unit) {
     val falta = d.config.jogadoresLinha - t.jogadores.size
     val seguidas = Regras.vitoriasSeguidas(r, t.id)
-    val fundo = corDoTime(t.cor)
-    Surface(
-        color = fundo,
-        contentColor = textoSobre(fundo),
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier.clickable(onClick = aoTrocar),
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = aoTrocar).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(12.dp)) {
-            Text(t.nome, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (seguidas > 0) Text("$seguidas ${if (seguidas == 1) "vitória" else "vitórias"} em sequência")
-            t.jogadores.forEach { Text(d.nome(it)) }
-            if (falta > 0) Text("Falta${if (falta > 1) "m" else ""} $falta", fontWeight = FontWeight.Bold)
-            Text("Trocar time", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        Camisa(corDoTime(t.cor), tamanho = 68.dp)
+        Text(t.nome, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (seguidas > 0) {
+            Text("$seguidas ${if (seguidas == 1) "vitória" else "vitórias"} em sequência", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
         }
+        if (falta > 0) Text("Falta${if (falta > 1) "m" else ""} $falta", color = MaterialTheme.colorScheme.error)
+        Text("Trocar", style = MaterialTheme.typography.labelLarge, color = Ouro)
     }
 }
 
@@ -218,14 +235,14 @@ private fun Encerrar(vm: AppVM, r: Racha, aoFechar: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = aoFechar,
-        title = { Text("Encerrar racha") },
+        title = { DesfocarAtras(); Text("Encerrar racha") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Sugestão pelos números do dia. Toque para trocar.")
-                OutlinedButton(onClick = { escolhendo = "mvp" }, modifier = Modifier.fillMaxWidth()) {
+                BotaoVidro(onClick = { escolhendo = "mvp" }, modifier = Modifier.fillMaxWidth()) {
                     Text("🏆 MVP: ${mvp?.let { d.nome(it) } ?: "ninguém"}")
                 }
-                OutlinedButton(onClick = { escolhendo = "bagre" }, modifier = Modifier.fillMaxWidth()) {
+                BotaoVidro(onClick = { escolhendo = "bagre" }, modifier = Modifier.fillMaxWidth()) {
                     Text("🐟 Bagre: ${bagre?.let { d.nome(it) } ?: "ninguém"}")
                 }
             }
@@ -251,6 +268,17 @@ private fun Encerrar(vm: AppVM, r: Racha, aoFechar: () -> Unit) {
 }
 
 // ---------- Durante a partida ----------
+
+/** Algarismos da mesma largura, para o relógio não tremer. */
+private val Numeros = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, fontFeatureSettings = "tnum")
+
+@Composable
+private fun TimeNoPlacar(nome: String, cor: Color, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Camisa(cor, tamanho = 46.dp)
+        Text(nome, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
 
 @Composable
 private fun EmAndamento(vm: AppVM, r: Racha, jogo: Jogo) {
@@ -284,70 +312,91 @@ private fun EmAndamento(vm: AppVM, r: Racha, jogo: Jogo) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(margensLista()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            Textos.relogio(if (c.fimPorTempo) Regras.duracaoMs(c, jogo) - decorrido + 999 else decorrido),
-            fontSize = 64.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (fim == FimDeJogo.TEMPO) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
-        )
-        OutlinedButton(onClick = { vm.mudarJogo { Regras.alternarCronometro(it, System.currentTimeMillis()) } }) {
-            Text(if (jogo.ligadoEm != null) "Pausar" else "Continuar")
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Lado.entries.forEach { l ->
-                val fundo = corDoTime(time(l)?.cor ?: l.ordinal)
-                Surface(
-                    color = fundo,
-                    contentColor = textoSobre(fundo),
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f).clickable { golDe = l },
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(nome(l), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${jogo.placar(l)}", fontSize = 88.sp, fontWeight = FontWeight.Black)
-                        Text("Tocar = gol", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    }
-                }
+        CartaoVidro(raio = 30.dp) {
+            Text(
+                if (jogo.ligadoEm != null) "● BOLA ROLANDO" else "PAUSADO",
+                style = MaterialTheme.typography.labelLarge, color = Ouro,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                Textos.relogio(if (c.fimPorTempo) Regras.duracaoMs(c, jogo) - decorrido + 999 else decorrido),
+                style = Numeros, fontSize = 60.sp,
+                color = if (fim == FimDeJogo.TEMPO) MaterialTheme.colorScheme.error else Creme,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TimeNoPlacar(nome(Lado.A), corDoTime(time(Lado.A)?.cor ?: 0), Modifier.weight(1f))
+                Text("${jogo.placar(Lado.A)}", style = Numeros, fontSize = 76.sp)
+                Text("x", fontFamily = Barlow, fontWeight = FontWeight.Bold, fontSize = 28.sp, modifier = Modifier.padding(horizontal = 10.dp))
+                Text("${jogo.placar(Lado.B)}", style = Numeros, fontSize = 76.sp)
+                TimeNoPlacar(nome(Lado.B), corDoTime(time(Lado.B)?.cor ?: 1), Modifier.weight(1f))
             }
+            BotaoVidro(
+                onClick = { vm.mudarJogo { Regras.alternarCronometro(it, System.currentTimeMillis()) } },
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+            ) { Text(if (jogo.ligadoEm != null) "Pausar" else "Continuar") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Lado.entries.forEach { l ->
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    jogo.linha(l).forEach { Text(d.nome(it), textAlign = TextAlign.Center) }
-                    TextButton(onClick = { reforco = l }) { Text("Completar time") }
+                val cor = corDoTime(time(l)?.cor ?: l.ordinal)
+                Column(
+                    Modifier.weight(1f)
+                        .vidro(LocalQuadra.current, 26.dp, cor.copy(alpha = 0.86f))
+                        .clickable { golDe = l }
+                        .heightIn(min = 96.dp)
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("GOL", fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, fontSize = 38.sp, lineHeight = 40.sp, color = textoSobre(cor))
+                    Text(nome(l), style = MaterialTheme.typography.titleMedium, color = textoSobre(cor), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         if (jogo.gols.isNotEmpty()) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    jogo.gols.forEach { g ->
-                        Text("${Textos.relogio(g.momentoMs)}  ${nome(g.lado)}: ${Textos.gol(d, g)}")
-                    }
-                    TextButton(onClick = { vm.mudarJogo { it.copy(gols = it.gols.dropLast(1)) } }) {
-                        Text("Desfazer último gol")
-                    }
+            CartaoVidro {
+                Text("Lances", style = MaterialTheme.typography.titleLarge, color = Ouro)
+                jogo.gols.forEach { g ->
+                    val doLadoB = g.lado == Lado.B
+                    Text(
+                        "⚽ ${g.momentoMs / 60_000 + 1}'  ${Textos.gol(d, g)}",
+                        textAlign = if (doLadoB) TextAlign.End else TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            .padding(start = if (doLadoB) 48.dp else 0.dp, end = if (doLadoB) 0.dp else 48.dp)
+                            .semantics { contentDescription = "Gol do ${nome(g.lado)}: ${Textos.gol(d, g)}" },
+                    )
+                }
+                TextButton(onClick = { vm.mudarJogo { it.copy(gols = it.gols.dropLast(1)) } }) {
+                    Text("Desfazer último gol")
                 }
             }
         }
         Button(
             onClick = { confirmando = true },
             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        ) { Text("Finalizar partida", style = MaterialTheme.typography.titleMedium) }
+        ) { Text("Finalizar partida", style = MaterialTheme.typography.titleLarge) }
+        Escalacao(
+            jogo.linhaA.map { d.nome(it) }, corDoTime(time(Lado.A)?.cor ?: 0),
+            jogo.linhaB.map { d.nome(it) }, corDoTime(time(Lado.B)?.cor ?: 1),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Lado.entries.forEach { l ->
+                BotaoVidro(onClick = { reforco = l }, modifier = Modifier.weight(1f)) {
+                    Text("Completar ${nome(l)}", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
     }
 
     val dialogoAberto = golDe != null || reforco != null || confirmando || penaltis
     if (fim != null && !jogo.ignorarLimites && !dialogoAberto) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(if (fim == FimDeJogo.TEMPO) "Acabou o tempo!" else "Limite de gols!") },
+            title = { DesfocarAtras(); Text(if (fim == FimDeJogo.TEMPO) "Acabou o tempo!" else "Limite de gols!") },
             text = {
                 Text("${nome(Lado.A)} ${jogo.placar(Lado.A)} x ${jogo.placar(Lado.B)} ${nome(Lado.B)}")
             },
