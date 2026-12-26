@@ -40,8 +40,8 @@ import kotlin.math.min
 /** O desenho da quadra, que os cartões de vidro distorcem. */
 val LocalQuadra = compositionLocalOf<GraphicsLayer?> { null }
 
-val TintaCartao = Color(0x800B1D13)
-val TintaBarra = Color(0xA60A1A11)
+val TintaCartao = Color(0x52102A1B)
+val TintaBarra = Color(0x6B10261A)
 
 /**
  * Entorta a imagem perto da borda, como a quina de uma peça de vidro grossa, e separa um
@@ -84,7 +84,7 @@ private fun efeito(tamanho: Size, raio: Float, borda: Float, desfoque: Float): R
         setFloatUniform("tamanho", tamanho.width, tamanho.height)
         setFloatUniform("raio", raio)
         setFloatUniform("borda", min(borda, tamanho.minDimension / 2))
-        setFloatUniform("forca", borda * 1.6f)
+        setFloatUniform("forca", borda * 2.4f)
     }
     return RenderEffect.createChainEffect(RenderEffect.createRuntimeShaderEffect(lente, "conteudo"), blur)
 }
@@ -105,7 +105,7 @@ fun Modifier.vidro(
     raio: Dp,
     tinta: Color,
     desfoque: Dp = 5.dp,
-    borda: Dp = 20.dp,
+    borda: Dp = 24.dp,
 ): Modifier {
     val propria = rememberGraphicsLayer()
     var posicao by remember { mutableStateOf(Offset.Zero) }
@@ -120,15 +120,15 @@ fun Modifier.vidro(
                 propria.renderEffect = efeito(size, r, borda.toPx(), desfoque.toPx()).asComposeRenderEffect()
             }
             val luz = Brush.linearGradient(
-                0f to Color.White.copy(alpha = 0.60f),
+                0f to Color.White.copy(alpha = 0.80f),
                 0.35f to Color.White.copy(alpha = 0.10f),
                 0.65f to Color.White.copy(alpha = 0.06f),
-                1f to Color.White.copy(alpha = 0.38f),
+                1f to Color.White.copy(alpha = 0.55f),
                 start = Offset.Zero,
                 end = Offset(size.width, size.height),
             )
             val brilho = Brush.verticalGradient(
-                0f to Color.White.copy(alpha = 0.13f),
+                0f to Color.White.copy(alpha = 0.18f),
                 1f to Color.Transparent,
                 endY = min(size.height, 72.dp.toPx()),
             )
@@ -139,7 +139,7 @@ fun Modifier.vidro(
                     drawLayer(propria)
                     drawRect(tinta)
                 } else {
-                    drawRect(tinta.copy(alpha = (tinta.alpha + 0.3f).coerceAtMost(0.94f)))
+                    drawRect(tinta.copy(alpha = (tinta.alpha + 0.5f).coerceAtMost(0.94f)))
                 }
                 drawRect(brilho)
                 drawRoundRect(

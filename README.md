@@ -12,6 +12,7 @@ App para organizar o racha de futsal. Funciona sem internet.
 
 - `dados/Regras.kt`: sorteio, fila, fim de jogo, empate e ranking (sem Android, com testes)
 - `dados/Json.kt`: formato salvo no aparelho e no backup
-- `ui/`: uma tela por arquivo
+- `ui/`: uma tela por arquivo; `Vidro.kt` tem o efeito de vidro e `Futebol.kt`, a quadra e as camisas
+- `testes/emulador.py`: joga uma partida no emulador do GitHub Actions e fotografa as telas
 
 A chave `app/debug.keystore` serve só para instalar direto no celular. Para a Play Store, crie outra e não a publique.

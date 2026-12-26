@@ -146,7 +146,7 @@ private fun Numero(texto: String, exibido: String, valor: Int, faixa: IntRange, 
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(texto, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        BotaoVidro(onClick = { aoMudar(valor - 1) }, enabled = valor > faixa.first) { Text("−") }
+        BotaoVidro(onClick = { aoMudar(valor - 1) }, enabled = valor > faixa.first) { Text("−", style = MaterialTheme.typography.titleLarge) }
         Text(
             exibido,
             Modifier.widthIn(min = 56.dp),
@@ -154,6 +154,6 @@ private fun Numero(texto: String, exibido: String, valor: Int, faixa: IntRange, 
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
-        BotaoVidro(onClick = { aoMudar(valor + 1) }, enabled = valor < faixa.last) { Text("+") }
+        BotaoVidro(onClick = { aoMudar(valor + 1) }, enabled = valor < faixa.last) { Text("+", style = MaterialTheme.typography.titleLarge) }
     }
 }

@@ -98,9 +98,9 @@ private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit) {
                     style = MaterialTheme.typography.labelLarge, color = Ouro,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row {
                     LadoDaPartida(d, r, fila[0], Modifier.weight(1f)) { trocando = 0 }
-                    Text("X", fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp)
+                    Text("X", fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, fontSize = 34.sp, modifier = Modifier.padding(top = 22.dp))
                     LadoDaPartida(d, r, fila[1], Modifier.weight(1f)) { trocando = 1 }
                 }
                 Text(
@@ -398,7 +398,13 @@ private fun EmAndamento(vm: AppVM, r: Racha, jogo: Jogo) {
             onDismissRequest = {},
             title = { DesfocarAtras(); Text(if (fim == FimDeJogo.TEMPO) "Acabou o tempo!" else "Limite de gols!") },
             text = {
-                Text("${nome(Lado.A)} ${jogo.placar(Lado.A)} x ${jogo.placar(Lado.B)} ${nome(Lado.B)}")
+                val a = jogo.placar(Lado.A)
+                val b = jogo.placar(Lado.B)
+                Text(
+                    if (empatado) "Empate em $a x $b."
+                    else "${nome(if (a > b) Lado.A else Lado.B)} na frente por ${maxOf(a, b)} x ${minOf(a, b)}.",
+                    style = MaterialTheme.typography.titleMedium,
+                )
             },
             confirmButton = { Button(onClick = { finalizar() }) { Text("Finalizar") } },
             dismissButton = {

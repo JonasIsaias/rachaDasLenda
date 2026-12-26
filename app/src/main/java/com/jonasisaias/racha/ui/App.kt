@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,6 +149,15 @@ fun App(vm: AppVM) {
                     }
                 }
             }
+            // Escurece as pontas para a hora e os botões do sistema continuarem legíveis.
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topo)
+                    .background(Brush.verticalGradient(listOf(Noite, Noite.copy(alpha = 0.7f), Color.Transparent))),
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(maxOf(base, 48.dp))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Noite.copy(alpha = 0.8f), Noite))),
+            )
         }
         Row(
             Modifier.align(Alignment.TopCenter)
@@ -155,7 +165,7 @@ fun App(vm: AppVM) {
                 .padding(horizontal = 12.dp, vertical = 6.dp)
                 .fillMaxWidth()
                 .height(60.dp)
-                .vidro(tela, 30.dp, TintaBarra, desfoque = 7.dp)
+                .vidro(tela, 30.dp, TintaBarra, desfoque = 11.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -193,7 +203,7 @@ fun App(vm: AppVM) {
                     .padding(horizontal = 12.dp, vertical = 10.dp)
                     .fillMaxWidth()
                     .height(70.dp)
-                    .vidro(tela, 35.dp, TintaBarra, desfoque = 7.dp),
+                    .vidro(tela, 35.dp, TintaBarra, desfoque = 11.dp),
             )
         }
         SnackbarHost(mensagens, Modifier.align(Alignment.BottomCenter).padding(bottom = base))

@@ -108,7 +108,7 @@ fun Escalacao(nomesA: List<String>, corA: Color, nomesB: List<String>, corB: Col
     Column(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(Color(0x9922703F), Color(0x99134A2A), Color(0x9922703F)))),
+            .background(Brush.verticalGradient(listOf(Color(0xFF1F6B3C), Color(0xFF175230), Color(0xFF1F6B3C)))),
     ) {
         MeiaQuadra(nomesA, corA, emCima = true)
         MeiaQuadra(nomesB, corB, emCima = false)
