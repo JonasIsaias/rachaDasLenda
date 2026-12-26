@@ -2,66 +2,37 @@ package com.jonasisaias.racha
 
 import android.app.Application
 import android.net.Uri
-import android.util.AtomicFile
 import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.jonasisaias.racha.dados.Carreira
 import com.jonasisaias.racha.dados.Dados
+import com.jonasisaias.racha.dados.Gol
 import com.jonasisaias.racha.dados.Jogador
 import com.jonasisaias.racha.dados.Jogo
 import com.jonasisaias.racha.dados.Json
+import com.jonasisaias.racha.dados.Lado
+import com.jonasisaias.racha.dados.Narracao
 import com.jonasisaias.racha.dados.Racha
 import com.jonasisaias.racha.dados.Regras
 import com.jonasisaias.racha.dados.novoId
-import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.util.concurrent.Executors
 
-/** Guarda tudo no aparelho e salva a cada mudança. Não usa internet. */
 class AppVM(app: Application) : AndroidViewModel(app) {
-    private val arquivo = File(app.filesDir, "racha.json")
-    private val gravador = Executors.newSingleThreadExecutor()
+    private val racha = app as RachaApp
+    private val banco get() = racha.banco
+    private val narrador get() = racha.narrador
 
-    var aviso by mutableStateOf<String?>(null)
-    var dados by mutableStateOf(carregar())
-        private set
+    val dados: Dados get() = banco.dados
+    var aviso: String?
+        get() = banco.aviso
+        set(v) { banco.aviso = v }
 
-    private fun carregar(): Dados {
-        if (!arquivo.exists()) return Dados()
-        return try {
-            Json.ler(AtomicFile(arquivo).readFully().toString(Charsets.UTF_8))
-        } catch (e: Exception) {
-            Log.e("Racha", "Falha ao ler os dados", e)
-            runCatching { arquivo.copyTo(File(arquivo.parentFile, "racha-com-erro.json"), overwrite = true) }
-            aviso = "Não consegui ler os dados salvos. Use Configurações > Restaurar backup."
-            Dados()
-        }
-    }
-
-    fun mudar(f: (Dados) -> Dados) {
-        val novo = f(dados)
-        dados = novo
-        gravador.execute { gravar(novo) }
-    }
-
-    private fun gravar(d: Dados) {
-        val destino = AtomicFile(arquivo)
-        try {
-            val saida = destino.startWrite()
-            try {
-                saida.write(Json.escrever(d).toByteArray(Charsets.UTF_8))
-                destino.finishWrite(saida)
-            } catch (e: IOException) {
-                destino.failWrite(saida)
-                throw e
-            }
-        } catch (e: IOException) {
-            Log.e("Racha", "Falha ao salvar", e)
-            aviso = "Não consegui salvar. Verifique o espaço livre do celular."
-        }
-    }
+    fun mudar(f: (Dados) -> Dados) = banco.mudar(f)
 
     fun mudarRacha(f: (Racha) -> Racha) = mudar { d ->
         d.copy(atual = f(d.atual ?: Racha(novoId(), System.currentTimeMillis())))
@@ -98,7 +69,61 @@ class AppVM(app: Application) : AndroidViewModel(app) {
 
     fun sortear() = mudarRacha { r ->
         val presentes = dados.jogadores.filter { it.id in r.presentes }
-        Regras.aplicarSorteio(r, Regras.sortear(presentes, dados.config.jogadoresLinha))
+        val niveis = Carreira.niveis(dados)
+        Regras.aplicarSorteio(
+            r,
+            Regras.sortear(presentes, dados.config.jogadoresLinha) { niveis[it.id] ?: it.nivel.toDouble() },
+        )
+    }
+
+    // ---------- Partida, com narração ----------
+
+    private fun narrar(texto: String) {
+        if (dados.config.narracao) narrador.falar(texto)
+    }
+
+    fun iniciarPartida() {
+        mudarRacha { Regras.iniciar(it, System.currentTimeMillis()) }
+        dados.atual?.let { narrar(Narracao.inicio(it)) }
+    }
+
+    fun marcarGol(gol: Gol) {
+        mudarJogo { it.copy(gols = it.gols + gol.copy(momentoMs = it.decorridoMs(System.currentTimeMillis()))) }
+        dados.atual?.let { narrar(Narracao.gol(dados, it)) }
+    }
+
+    fun finalizarPartida(penaltis: Lado?) {
+        mudarRacha { Regras.finalizar(it, dados.config, System.currentTimeMillis(), penaltis) }
+        dados.atual?.partidas?.lastOrNull()?.let { narrar(Narracao.resultado(it)) }
+    }
+
+    fun testarVoz() {
+        if (narrador.estado == Narrador.Estado.SEM_VOZ) {
+            aviso = "Este celular não tem voz em português. Instale em Configurações do Android > Texto para fala."
+        } else {
+            narrador.falar("Gol do Time 1! Bola rolando no Racha das Lendas.")
+        }
+    }
+
+    // ---------- Fotos ----------
+
+    fun trocarFoto(jogador: String, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val nome = withContext(Dispatchers.IO) { banco.importarFoto(jogador, uri) }
+                definirFoto(jogador, nome)
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                Log.e("Racha", "Falha na foto", e)
+                aviso = "Não consegui usar essa foto"
+            }
+        }
+    }
+
+    fun definirFoto(jogador: String, nome: String?) {
+        val antiga = dados.jogadores.firstOrNull { it.id == jogador }?.foto
+        mudar { d -> d.copy(jogadores = d.jogadores.map { if (it.id == jogador) it.copy(foto = nome) else it }) }
+        banco.apagarFoto(antiga)
     }
 
     fun encerrar(mvp: String?, bagre: String?) = mudar { d ->
@@ -108,8 +133,8 @@ class AppVM(app: Application) : AndroidViewModel(app) {
     }
 
     fun exportar(uri: Uri) {
-        val conteudo = Json.escrever(dados)
         aviso = try {
+            val conteudo = banco.textoDoBackup()
             val saida = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
                 ?: throw IOException("Arquivo indisponível")
             saida.use { it.write(conteudo.toByteArray(Charsets.UTF_8)) }
@@ -120,18 +145,25 @@ class AppVM(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Lê o backup sem aplicar, para a tela pedir confirmação antes. */
-    fun lerBackup(uri: Uri): Dados? = try {
+    /** Lê e valida o backup sem aplicar, para a tela pedir confirmação antes. */
+    fun lerBackup(uri: Uri): Pair<Dados, String>? = try {
         val entrada = getApplication<Application>().contentResolver.openInputStream(uri)
             ?: throw IOException("Arquivo indisponível")
-        entrada.use { Json.ler(it.readBytes().toString(Charsets.UTF_8)) }
+        val texto = entrada.use { it.readBytes().toString(Charsets.UTF_8) }
+        Json.ler(texto) to texto
     } catch (e: Exception) {
         Log.e("Racha", "Backup inválido", e)
         aviso = "Este arquivo não é um backup válido do racha"
         null
     }
 
-    override fun onCleared() {
-        gravador.shutdown()
+    fun restaurar(texto: String) {
+        aviso = try {
+            banco.restaurar(texto)
+            "Backup restaurado"
+        } catch (e: Exception) {
+            Log.e("Racha", "Falha ao restaurar", e)
+            "Não consegui restaurar o backup"
+        }
     }
 }

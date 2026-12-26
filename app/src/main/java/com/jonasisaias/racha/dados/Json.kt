@@ -13,6 +13,7 @@ object Json {
         put("config", config(d.config))
         put("jogadores", lista(d.jogadores) {
             JSONObject().put("id", it.id).put("nome", it.nome).put("nivel", it.nivel).put("ativo", it.ativo)
+                .apply { it.foto?.let { f -> put("foto", f) } }
         })
         d.atual?.let { put("atual", racha(it)) }
         put("historico", lista(d.historico, ::racha))
@@ -26,7 +27,7 @@ object Json {
         return Dados(
             config = o.optJSONObject("config")?.let(::lerConfig) ?: Config(),
             jogadores = o.objetos("jogadores") {
-                Jogador(it.getString("id"), it.getString("nome"), it.optInt("nivel", 3).coerceIn(1, 5), it.optBoolean("ativo", true))
+                Jogador(it.getString("id"), it.getString("nome"), it.optInt("nivel", 3).coerceIn(1, 5), it.optBoolean("ativo", true), it.texto("foto"))
             },
             atual = o.optJSONObject("atual")?.let(::lerRacha),
             historico = o.objetos("historico", ::lerRacha),
@@ -38,6 +39,7 @@ object Json {
         .put("fimPorGols", c.fimPorGols).put("limiteGols", c.limiteGols)
         .put("regraEmpate", c.regraEmpate.name).put("limiteVitorias", c.limiteVitorias)
         .put("jogadoresLinha", c.jogadoresLinha).put("avisoSonoro", c.avisoSonoro)
+        .put("narracao", c.narracao).put("nivelAutomatico", c.nivelAutomatico)
 
     private fun lerConfig(o: JSONObject): Config {
         val p = Config()
@@ -50,6 +52,8 @@ object Json {
             limiteVitorias = o.optInt("limiteVitorias", p.limiteVitorias).coerceIn(0, 20),
             jogadoresLinha = o.optInt("jogadoresLinha", p.jogadoresLinha).coerceIn(1, 10),
             avisoSonoro = o.optBoolean("avisoSonoro", p.avisoSonoro),
+            narracao = o.optBoolean("narracao", p.narracao),
+            nivelAutomatico = o.optBoolean("nivelAutomatico", p.nivelAutomatico),
         )
     }
 

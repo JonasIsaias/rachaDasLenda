@@ -1,5 +1,8 @@
 package com.jonasisaias.racha.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,13 +56,17 @@ import kotlinx.coroutines.delay
 fun TelaJogo(vm: AppVM, irPara: (Aba) -> Unit) {
     val r = vm.dados.atual
     val jogo = r?.jogo
+    val ctx = LocalContext.current
+    val pedirAviso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { deixou ->
+        if (deixou) ServicoJogo.sincronizar(ctx)
+    }
     when {
         r == null || (r.times.isEmpty() && r.partidas.isEmpty()) ->
             Vazio("Bora pro racha?", "Marque quem veio hoje e sorteie os times.", "Escolher jogadores") {
                 irPara(Aba.JOGADORES)
             }
         jogo != null -> EmAndamento(vm, r, jogo)
-        else -> ProximaPartida(vm, r, irPara)
+        else -> ProximaPartida(vm, r, irPara, pedirAviso)
     }
 }
 
@@ -77,7 +84,7 @@ private fun regrasEmTexto(c: Config): String {
 // ---------- Antes da partida ----------
 
 @Composable
-private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit) {
+private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit, pedirAviso: ActivityResultLauncher<String>) {
     val d = vm.dados
     val ctx = LocalContext.current
     var trocando by remember { mutableStateOf<Int?>(null) }
@@ -109,7 +116,13 @@ private fun ProximaPartida(vm: AppVM, r: Racha, irPara: (Aba) -> Unit) {
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                 )
                 Button(
-                    onClick = { vm.mudarRacha { Regras.iniciar(it, System.currentTimeMillis()) } },
+                    onClick = {
+                        vm.iniciarPartida()
+                        // Só pergunta na primeira vez; sem a permissão, o alarme toca do mesmo jeito.
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            pedirAviso.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    },
                     enabled = Regras.podeIniciar(r),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
                 ) { Text("Começar partida", style = MaterialTheme.typography.headlineSmall) }
@@ -307,7 +320,7 @@ private fun EmAndamento(vm: AppVM, r: Racha, jogo: Jogo) {
         if (empatado && c.regraEmpate == RegraEmpate.PENALTIS && vencedorPenaltis == null) {
             penaltis = true
         } else {
-            vm.mudarRacha { Regras.finalizar(it, c, System.currentTimeMillis(), vencedorPenaltis) }
+            vm.finalizarPartida(vencedorPenaltis)
         }
     }
 
@@ -411,10 +424,7 @@ private fun EmAndamento(vm: AppVM, r: Racha, jogo: Jogo) {
                 Column {
                     if (fim == FimDeJogo.TEMPO) {
                         TextButton(onClick = {
-                            vm.mudarJogo {
-                                val passou = it.decorridoMs(System.currentTimeMillis())
-                                it.copy(prorrogacaoMs = passou + 60_000 - c.duracaoMin * 60_000L)
-                            }
+                            vm.mudarJogo { Regras.maisUmMinuto(it, c, System.currentTimeMillis()) }
                         }) { Text("Mais 1 minuto") }
                     } else {
                         TextButton(onClick = { vm.mudarJogo { it.copy(gols = it.gols.dropLast(1)) } }) {
@@ -434,7 +444,7 @@ private fun EmAndamento(vm: AppVM, r: Racha, jogo: Jogo) {
             d, jogo, lado, nome(lado), nome(outro(lado)),
             aoFechar = { golDe = null },
             aoMarcar = { gol ->
-                vm.mudarJogo { it.copy(gols = it.gols + gol.copy(momentoMs = it.decorridoMs(System.currentTimeMillis()))) }
+                vm.marcarGol(gol)
                 golDe = null
             },
         )

@@ -1,10 +1,5 @@
 package com.jonasisaias.racha.ui
 
-import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -53,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,7 +62,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -76,10 +71,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jonasisaias.racha.AppVM
 import com.jonasisaias.racha.R
-import com.jonasisaias.racha.dados.Regras
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 enum class Aba(val titulo: String, val icone: ImageVector) {
     JOGO("Jogo", Icons.Filled.PlayArrow),
@@ -93,22 +84,17 @@ enum class Aba(val titulo: String, val icone: ImageVector) {
 fun App(vm: AppVM) {
     var aba by rememberSaveable { mutableStateOf(Aba.JOGO) }
     var configurando by rememberSaveable { mutableStateOf(false) }
+    var perfil by rememberSaveable { mutableStateOf<String?>(null) }
+    val dentro = configurando || perfil != null
+    // Guarda a rolagem e os filtros de cada aba enquanto outra tela está aberta.
+    val guardado = rememberSaveableStateHolder()
+    fun voltar() {
+        if (perfil != null) perfil = null else configurando = false
+    }
     val mensagens = remember { SnackbarHostState() }
-    val ctx = LocalContext.current
     val view = LocalView.current
     val jogo = vm.dados.atual?.jogo
-    val config = vm.dados.config
 
-    // Avisa uma vez quando o tempo acaba, em qualquer aba.
-    LaunchedEffect(jogo?.ligadoEm, jogo?.acumuladoMs, jogo?.prorrogacaoMs, config) {
-        if (jogo?.ligadoEm != null && config.fimPorTempo) {
-            val falta = Regras.duracaoMs(config, jogo) - jogo.decorridoMs(System.currentTimeMillis())
-            if (falta > 0) {
-                delay(falta)
-                if (config.avisoSonoro) apitar(ctx)
-            }
-        }
-    }
     val emJogo = jogo != null
     DisposableEffect(emJogo) {
         view.keepScreenOn = emJogo
@@ -120,14 +106,14 @@ fun App(vm: AppVM) {
             vm.aviso = null
         }
     }
-    BackHandler(enabled = configurando || aba != Aba.JOGO) {
-        if (configurando) configurando = false else aba = Aba.JOGO
+    BackHandler(enabled = dentro || aba != Aba.JOGO) {
+        if (dentro) voltar() else aba = Aba.JOGO
     }
 
     val quadra = rememberGraphicsLayer()
     val tela = rememberGraphicsLayer()
     val topo = WindowInsets.safeDrawing.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding() + 72.dp
-    val base = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (configurando) 0.dp else 92.dp
+    val base = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (dentro) 0.dp else 92.dp
 
     Box(Modifier.fillMaxSize()) {
         // Tudo que passa por baixo das barras é gravado, para o vidro delas refratar.
@@ -137,15 +123,20 @@ fun App(vm: AppVM) {
                 LocalQuadra provides quadra,
                 LocalMargens provides PaddingValues(top = topo, bottom = base),
             ) {
-                if (configurando) {
+                val aberto = perfil
+                if (aberto != null) {
+                    TelaPerfil(vm, aberto)
+                } else if (configurando) {
                     TelaConfig(vm)
                 } else {
-                    when (aba) {
-                        Aba.JOGO -> TelaJogo(vm, irPara = { aba = it })
-                        Aba.TIMES -> TelaTimes(vm, irPara = { aba = it })
-                        Aba.JOGADORES -> TelaJogadores(vm, irPara = { aba = it })
-                        Aba.RANKING -> TelaRanking(vm)
-                        Aba.HISTORICO -> TelaHistorico(vm)
+                    guardado.SaveableStateProvider(aba.name) {
+                        when (aba) {
+                            Aba.JOGO -> TelaJogo(vm, irPara = { aba = it })
+                            Aba.TIMES -> TelaTimes(vm, irPara = { aba = it })
+                            Aba.JOGADORES -> TelaJogadores(vm, irPara = { aba = it }, abrirPerfil = { perfil = it })
+                            Aba.RANKING -> TelaRanking(vm, abrirPerfil = { perfil = it })
+                            Aba.HISTORICO -> TelaHistorico(vm)
+                        }
                     }
                 }
             }
@@ -170,8 +161,8 @@ fun App(vm: AppVM) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (configurando) {
-                IconButton(onClick = { configurando = false }) {
+            if (dentro) {
+                IconButton(onClick = { voltar() }) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                 }
             } else {
@@ -182,19 +173,23 @@ fun App(vm: AppVM) {
                 )
             }
             Text(
-                if (configurando) "Configurações" else "Racha das Lendas",
+                when {
+                    perfil != null -> "Perfil"
+                    configurando -> "Configurações"
+                    else -> "Racha das Lendas"
+                },
                 style = MaterialTheme.typography.headlineSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            if (!configurando) {
+            if (!dentro) {
                 IconButton(onClick = { configurando = true }) {
                     Icon(Icons.Filled.Settings, contentDescription = "Configurações")
                 }
             }
         }
-        if (!configurando) {
+        if (!dentro) {
             BarraAbas(
                 aba,
                 { aba = it },
@@ -247,22 +242,6 @@ private fun BarraAbas(atual: Aba, aoEscolher: (Aba) -> Unit, modifier: Modifier)
                     fontSize = 14.sp, lineHeight = 16.sp, maxLines = 1,
                 )
             }
-        }
-    }
-}
-
-private suspend fun apitar(ctx: Context) = withContext(Dispatchers.Default) {
-    runCatching {
-        ctx.getSystemService(Vibrator::class.java)
-            ?.vibrate(VibrationEffect.createOneShot(1200, VibrationEffect.DEFAULT_AMPLITUDE))
-    }
-    runCatching {
-        val tom = ToneGenerator(AudioManager.STREAM_ALARM, 100)
-        try {
-            tom.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 1500)
-            delay(1600)
-        } finally {
-            tom.release()
         }
     }
 }

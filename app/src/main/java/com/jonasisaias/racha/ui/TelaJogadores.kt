@@ -2,6 +2,7 @@ package com.jonasisaias.racha.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
@@ -30,17 +32,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jonasisaias.racha.AppVM
+import com.jonasisaias.racha.dados.Carreira
 import com.jonasisaias.racha.dados.Jogador
 import com.jonasisaias.racha.dados.Regras
+import kotlin.math.roundToInt
 
 @Composable
-fun TelaJogadores(vm: AppVM, irPara: (Aba) -> Unit) {
+fun TelaJogadores(vm: AppVM, irPara: (Aba) -> Unit, abrirPerfil: (String) -> Unit) {
     val d = vm.dados
+    val niveis = remember(d) { Carreira.niveis(d) }
     val racha = d.atual
     val presentes = racha?.presentes.orEmpty()
     var novo by remember { mutableStateOf(false) }
@@ -93,6 +99,8 @@ fun TelaJogadores(vm: AppVM, irPara: (Aba) -> Unit) {
             ) {
                 items(d.ativos, key = { it.id }) { j ->
                     val aqui = j.id in presentes
+                    val nivel = niveis[j.id] ?: 3.0
+                    val estrelas = nivel.roundToInt()
                     val alternar = { vm.mudarRacha { Regras.marcarPresenca(it, j.id, !aqui) } }
                     Row(
                         Modifier.fillMaxWidth()
@@ -102,13 +110,19 @@ fun TelaJogadores(vm: AppVM, irPara: (Aba) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = aqui, onCheckedChange = { alternar() })
-                        Column(Modifier.weight(1f)) {
+                        Box(
+                            Modifier.clip(CircleShape)
+                                .clickable(onClickLabel = "Ver perfil") { abrirPerfil(j.id) }
+                                .semantics { contentDescription = "Perfil de ${j.nome}" }
+                                .padding(4.dp),
+                        ) { Avatar(j) }
+                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
                             Text(j.nome, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "★".repeat(j.nivel) + "☆".repeat(5 - j.nivel),
+                                "★".repeat(estrelas) + "☆".repeat(5 - estrelas) + "  ${nivelEmTexto(nivel)}",
                                 color = Ouro,
                                 style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.semantics { contentDescription = "Nível ${j.nivel} de 5" },
+                                modifier = Modifier.semantics { contentDescription = "Nível ${nivelEmTexto(nivel)} de 5" },
                             )
                         }
                         IconButton(onClick = { editando = j }) {
@@ -165,7 +179,10 @@ private fun DialogoJogador(vm: AppVM, jogador: Jogador?, aoFechar: () -> Unit) {
                     isError = erro != null,
                     supportingText = { Text(erro.orEmpty()) },
                 )
-                Text("Nível, para equilibrar o sorteio")
+                Text(
+                    if (vm.dados.config.nivelAutomatico) "Nível de partida (opcional). Depois o app ajusta sozinho."
+                    else "Nível, para equilibrar o sorteio",
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (1..5).forEach { n ->
                         FilterChip(selected = n == nivel, onClick = { nivel = n }, label = { Text("$n") })

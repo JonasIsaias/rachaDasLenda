@@ -16,7 +16,9 @@ def sh(c, entrada=None):
 
 def gravar(d):
     sh(f"am force-stop {PACOTE}")
-    sh(f"run-as {PACOTE} sh -c 'mkdir -p files; cat > files/racha.json'", json.dumps(d).encode())
+    sh(f"run-as {PACOTE} sh -c 'mkdir -p files/fotos; cat > files/racha.json'", json.dumps(d).encode())
+    with open("app/src/main/res/drawable-nodpi/escudo.png", "rb") as f:
+        sh(f"run-as {PACOTE} sh -c 'cat > files/fotos/j0.png'", f.read())
 
 
 def ler():
@@ -78,12 +80,29 @@ def dados():
                       partida(3, 0, 3, [gol("A", "j3"), gol("B", "j13", "j14")], dia)]
     racha = lambda dia: dict(id=f"r{dia}", data=agora - dia * 86400000, presentes=[j["id"] for j in js], times=times,
                              fila=["t1", "t2", "t3", "t0"], partidas=ps(dia))
-    return dict(app="racha-das-lendas", versao=1, config={}, jogadores=js, atual=racha(0),
-                historico=[dict(racha(7), mvp="j0", bagre="j9")])
+    js[0]["foto"] = "j0.png"
+    # Datas de meses e anos passados, para haver campeões e conquistas.
+    antigos = [dict(racha(n), mvp="j0", bagre="j9") for n in (400, 75, 45, 40)]
+    return dict(app="racha-das-lendas", versao=1, config=dict(duracaoMin=2), jogadores=js, atual=racha(0), historico=antigos)
 
 
 adb("wait-for-device")
 sh("settings put global window_animation_scale 0")
+sh(f"pm grant {PACOTE} android.permission.POST_NOTIFICATIONS")
+
+
+def registro(texto):
+    return texto in adb("logcat", "-d", "-s", "Racha:I", "Narrador:I").decode(errors="replace")
+
+
+def esperar(texto, segundos):
+    fim = time.time() + segundos
+    while time.time() < fim:
+        if registro(texto):
+            return
+        time.sleep(2)
+    raise AssertionError(f"Não aconteceu em {segundos}s: {texto}")
+
 abrir()
 foto("01-vazio")
 gravar(dados())
@@ -95,6 +114,14 @@ for n, aba in enumerate(["Times", "Jogadores", "Ranking", "Histórico"], 4):
     tocar(aba)
     foto(f"{n:02d}-{aba.lower().replace('ó', 'o')}")
 tocar("Ranking"); tocar("Hoje"); foto("08-ranking-hoje")
+tocar("Mês"); tocar("Pontos"); foto("15-ranking-mes")
+tocar("Duplas e rivais"); foto("16-duplas")
+tocar("Campeões"); foto("17-campeoes")
+sh("input swipe 500 1700 500 500 400"); time.sleep(1.5); foto("18-conquistas")
+sh("input swipe 500 500 500 1700 400"); time.sleep(1)
+tocar("Jogadores", -1); tocar("Perfil de Jonas"); foto("19-perfil")
+sh("input swipe 500 1700 500 500 400"); time.sleep(1.5); foto("20-perfil-fim")
+tocar("Voltar"); tocar("Perfil de Alemão"); foto("21-perfil-sem-foto"); tocar("Voltar")
 tocar("Configurações"); foto("09-config")
 tocar("Voltar"); tocar("Jogo")
 
@@ -116,6 +143,30 @@ r = ler()["atual"]
 assert "jogo" not in r and len(r["partidas"]) == 4, r
 assert r["fila"] == ["t1", "t3", "t0", "t2"], r["fila"]
 foto("14-depois")
+assert registro("Gol do Time 2"), "Não narrou o gol"
+assert registro("Vitória do Time 2"), "Não narrou o fim"
+
+# Tela apagada e celular em sono profundo: os avisos precisam acontecer mesmo assim.
+adb("logcat", "-c")
+tocar("Começar partida")
+inicio = time.time()
+sh("input keyevent 26"); time.sleep(2)
+sh("dumpsys battery unplug"); sh("dumpsys deviceidle force-idle")
+esperar("Aviso de um minuto", 75)
+print("aviso de um minuto aos", round(time.time() - inicio), "s")
+sh("input keyevent 224"); time.sleep(2); foto("22-bloqueada")
+sh("input keyevent 223"); time.sleep(1); sh("dumpsys deviceidle force-idle")
+esperar("Alarme de fim do tempo", 75)
+print("alarme aos", round(time.time() - inicio), "s")
+time.sleep(3)
+sh("input keyevent 224"); time.sleep(2); foto("23-bloqueada-fim")
+sh("dumpsys deviceidle unforce"); sh("dumpsys battery reset")
+sh("wm dismiss-keyguard"); time.sleep(1)
+abrir(); foto("24-tempo-esgotado")
+tocar("Finalizar"); time.sleep(1)
+r = ler()["atual"]
+assert len(r["partidas"]) == 5 and "vencedor" not in r["partidas"][-1], r["partidas"][-1]
+assert b"ServicoJogo" not in sh(f"dumpsys activity services {PACOTE}"), "O serviço não parou"
 falhas = sh("logcat -d -b crash").decode(errors="replace")
 assert PACOTE not in falhas, falhas
 print("TUDO CERTO")

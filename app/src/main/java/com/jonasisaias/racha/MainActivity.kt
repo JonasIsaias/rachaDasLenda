@@ -22,4 +22,18 @@ class MainActivity : ComponentActivity() {
         )
         setContent { TemaRacha { App(vm) } }
     }
+
+    override fun onStart() {
+        super.onStart()
+        ServicoJogo.telaAberta = true
+        // Prepara a voz e, se o app foi fechado no meio do jogo, retoma o cronômetro.
+        if (vm.dados.config.narracao) (application as RachaApp).narrador
+        ServicoJogo.sincronizar(this)
+        ServicoJogo.silenciar(this)
+    }
+
+    override fun onStop() {
+        ServicoJogo.telaAberta = false
+        super.onStop()
+    }
 }

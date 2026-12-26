@@ -1,6 +1,7 @@
 package com.jonasisaias.racha.dados
 
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 enum class FimDeJogo { TEMPO, GOLS }
@@ -19,12 +20,21 @@ data class Estatistica(
     val jogador: Jogador,
     val jogos: Int = 0,
     val vitorias: Int = 0,
+    val empates: Int = 0,
+    /** Vitórias seguidas até a última partida. */
+    val sequencia: Int = 0,
+    val melhorSequencia: Int = 0,
     val gols: Int = 0,
     val assistencias: Int = 0,
     val golsContra: Int = 0,
     val mvps: Int = 0,
     val bagres: Int = 0,
 ) {
+    val derrotas get() = jogos - vitorias - empates
+    val pontos get() = vitorias * 3 + empates
+    /** Pontos ganhos sobre os disputados, em %. */
+    val aproveitamento get() = if (jogos == 0) 0 else (pontos * 100f / (jogos * 3)).roundToInt()
+
     /** Nota usada só para sugerir MVP e bagre. */
     val nota get() = gols * 3 + assistencias * 2 + vitorias - golsContra * 2
 }
@@ -38,15 +48,20 @@ object Regras {
 
     /**
      * Sorteia times completos com [porTime] jogadores; se sobrar gente, o último time fica
-     * incompleto. Entre vários sorteios, escolhe o de níveis mais parecidos.
+     * incompleto. Entre vários sorteios, escolhe o de níveis mais parecidos, segundo [nivel].
      */
-    fun sortear(presentes: List<Jogador>, porTime: Int, rnd: Random = Random.Default): List<Time> {
+    fun sortear(
+        presentes: List<Jogador>,
+        porTime: Int,
+        rnd: Random = Random.Default,
+        nivel: (Jogador) -> Double = { it.nivel.toDouble() },
+    ): List<Time> {
         if (presentes.isEmpty() || porTime < 1) return emptyList()
         var melhor: List<List<Jogador>> = emptyList()
         var menor = Double.MAX_VALUE
         repeat(400) {
             val grupos = presentes.shuffled(rnd).chunked(porTime)
-            val medias = grupos.map { g -> g.sumOf { it.nivel }.toDouble() / g.size }
+            val medias = grupos.map { g -> g.sumOf(nivel) / g.size }
             val media = medias.average()
             val desvio = medias.sumOf { abs(it - media) }
             if (desvio < menor - 1e-9) {
@@ -121,6 +136,15 @@ object Regras {
         c.fimPorTempo && j.decorridoMs(agora) >= duracaoMs(c, j) -> FimDeJogo.TEMPO
         else -> null
     }
+
+    /** Dá mais um minuto a partir de [agora]. */
+    fun maisUmMinuto(j: Jogo, c: Config, agora: Long) =
+        j.copy(prorrogacaoMs = j.decorridoMs(agora) + 60_000 - c.duracaoMin * 60_000L)
+
+    /** Instante em que o tempo acaba; nulo se o relógio está parado ou não há limite. */
+    fun fimPrevisto(c: Config, j: Jogo, agora: Long): Long? =
+        if (!c.fimPorTempo || j.ligadoEm == null || j.ignorarLimites) null
+        else agora + duracaoMs(c, j) - j.decorridoMs(agora)
 
     /** Põe alguém de fora na partida atual, sem mudar o time de origem. */
     fun entrarNaPartida(j: Jogo, lado: Lado, jogador: String): Jogo {
@@ -240,9 +264,14 @@ object Regras {
                     val linha = if (lado == Lado.A) p.linhaA else p.linhaB
                     linha.forEach { id ->
                         mudar(id) {
+                            val venceu = p.vencedor == lado
+                            val seguidas = if (venceu) it.sequencia + 1 else 0
                             it.copy(
                                 jogos = it.jogos + 1,
-                                vitorias = it.vitorias + if (p.vencedor == lado) 1 else 0,
+                                vitorias = it.vitorias + if (venceu) 1 else 0,
+                                empates = it.empates + if (p.vencedor == null) 1 else 0,
+                                sequencia = seguidas,
+                                melhorSequencia = maxOf(it.melhorSequencia, seguidas),
                             )
                         }
                     }

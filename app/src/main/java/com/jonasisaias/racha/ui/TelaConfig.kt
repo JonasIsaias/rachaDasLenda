@@ -33,7 +33,7 @@ import com.jonasisaias.racha.dados.RegraEmpate
 @Composable
 fun TelaConfig(vm: AppVM) {
     val c = vm.dados.config
-    var restaurar by remember { mutableStateOf<Dados?>(null) }
+    var restaurar by remember { mutableStateOf<Pair<Dados, String>?>(null) }
     fun mudar(f: (Config) -> Config) = vm.mudar { it.copy(config = f(it.config)) }
 
     val salvarBackup = rememberLauncherForActivityResult(
@@ -59,7 +59,16 @@ fun TelaConfig(vm: AppVM) {
                     Numero("Gols para vencer", "${c.limiteGols}", c.limiteGols, 1..20) { v -> mudar { it.copy(limiteGols = v) } }
                 }
                 if (c.fimPorTempo && c.fimPorGols) Text("Vale o que acontecer primeiro.", style = MaterialTheme.typography.bodySmall)
+                Text("O tempo e o placar ficam na notificação, mesmo com a tela bloqueada.", style = MaterialTheme.typography.bodySmall)
                 Chave("Som e vibração no fim do tempo", c.avisoSonoro) { v -> mudar { it.copy(avisoSonoro = v) } }
+            }
+        }
+        CartaoVidro {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Titulo("Narração")
+                Chave("Falar gols, placar e falta 1 minuto", c.narracao) { v -> mudar { it.copy(narracao = v) } }
+                Text("Usa o volume de mídia. Dá para ligar numa caixa de som.", style = MaterialTheme.typography.bodySmall)
+                if (c.narracao) BotaoVidro(onClick = vm::testarVoz, modifier = Modifier.fillMaxWidth()) { Text("Testar voz") }
             }
         }
         CartaoVidro {
@@ -100,6 +109,12 @@ fun TelaConfig(vm: AppVM) {
                     mudar { it.copy(jogadoresLinha = v) }
                 }
                 Text("O goleiro é fixo e não entra na conta.", style = MaterialTheme.typography.bodySmall)
+                Chave("Nível automático no sorteio", c.nivelAutomatico) { v -> mudar { it.copy(nivelAutomatico = v) } }
+                Text(
+                    if (c.nivelAutomatico) "O nível muda sozinho com vitórias, gols e assistências."
+                    else "O sorteio usa o nível que você deu a cada jogador.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
             }
         }
         CartaoVidro {
@@ -117,13 +132,13 @@ fun TelaConfig(vm: AppVM) {
         }
     }
 
-    restaurar?.let { novo ->
+    restaurar?.let { (novo, texto) ->
         Confirmar(
             "Restaurar backup?",
             "Tudo que está no app será trocado pelo backup: ${novo.jogadores.size} jogadores e ${novo.historico.size} rachas.",
             "Restaurar",
             { restaurar = null },
-        ) { vm.mudar { novo } }
+        ) { vm.restaurar(texto) }
     }
 }
 

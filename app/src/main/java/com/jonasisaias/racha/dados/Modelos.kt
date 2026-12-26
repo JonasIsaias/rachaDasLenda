@@ -22,6 +22,8 @@ data class Config(
     val limiteVitorias: Int = 0,
     val jogadoresLinha: Int = 4,
     val avisoSonoro: Boolean = true,
+    val narracao: Boolean = true,
+    val nivelAutomatico: Boolean = true,
 )
 
 data class Jogador(
@@ -29,6 +31,8 @@ data class Jogador(
     val nome: String,
     val nivel: Int = 3,
     val ativo: Boolean = true,
+    /** Nome do arquivo na pasta de fotos do app. */
+    val foto: String? = null,
 )
 
 data class Time(
@@ -114,5 +118,7 @@ data class Dados(
     val historico: List<Racha> = emptyList(),
 ) {
     fun nome(id: String?) = jogadores.firstOrNull { it.id == id }?.nome ?: "Goleiro"
+    /** Todos os rachas, do mais antigo ao de hoje. */
+    val rachas get() = historico + listOfNotNull(atual)
     val ativos get() = jogadores.filter { it.ativo }.sortedBy { it.nome.lowercase() }
 }
