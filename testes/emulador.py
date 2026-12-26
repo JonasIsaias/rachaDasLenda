@@ -167,6 +167,7 @@ sh("dumpsys deviceidle unforce"); sh("dumpsys battery reset")
 
 def botao_da_notificacao(texto):
     """Na tela bloqueada os botões ficam recolhidos até tocar na setinha."""
+    texto = texto.upper()  # É como o Android 14 mostra.
     for _ in range(3):
         if f'text="{texto}"' in tela():
             break
