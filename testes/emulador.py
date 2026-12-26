@@ -182,10 +182,13 @@ botao_da_notificacao("Pausar")
 assert "ligadoEm" not in ler()["atual"]["jogo"], "O botão da notificação não pausou"
 sh("wm dismiss-keyguard"); time.sleep(1)
 abrir(); foto("25-pausado")
-tocar("Finalizar partida"); tocar("Finalizar"); time.sleep(1)
+if "Acabou o tempo!" not in tela():  # O emulador é lento: o minuto extra pode já ter passado.
+    tocar("Finalizar partida")
+tocar("Finalizar"); time.sleep(1)
 r = ler()["atual"]
 assert len(r["partidas"]) == 5 and "vencedor" not in r["partidas"][-1], r["partidas"][-1]
 assert b"ServicoJogo" not in sh(f"dumpsys activity services {PACOTE}"), "O serviço não parou"
+print(adb("logcat", "-d", "-s", "Narrador").decode(errors="replace"))
 falhas = sh("logcat -d -b crash").decode(errors="replace")
 assert PACOTE not in falhas, falhas
 print("TUDO CERTO")
