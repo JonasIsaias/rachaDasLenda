@@ -163,10 +163,21 @@ print("alarme aos", round(time.time() - inicio), "s")
 time.sleep(3)
 sh("input keyevent 224"); time.sleep(2); foto("23-bloqueada-fim")
 sh("dumpsys deviceidle unforce"); sh("dumpsys battery reset")
-tocar("Mais 1 minuto")
+
+
+def botao_da_notificacao(texto):
+    """Na tela bloqueada os botões ficam recolhidos até tocar na setinha."""
+    for _ in range(3):
+        if f'text="{texto}"' in tela():
+            break
+        tocar("Expand")
+    tocar(texto)
+
+
+botao_da_notificacao("Mais 1 minuto")
 assert ler()["atual"]["jogo"]["prorrogacaoMs"] > 0, "O botão da notificação não deu mais um minuto"
 time.sleep(1); foto("24-mais-um-minuto")
-tocar("Pausar")
+botao_da_notificacao("Pausar")
 assert "ligadoEm" not in ler()["atual"]["jogo"], "O botão da notificação não pausou"
 sh("wm dismiss-keyguard"); time.sleep(1)
 abrir(); foto("25-pausado")
