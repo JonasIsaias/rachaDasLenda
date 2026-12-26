@@ -1,11 +1,10 @@
 package com.jonasisaias.racha.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import com.jonasisaias.racha.ServicoJogo
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jonasisaias.racha.AppVM
+import com.jonasisaias.racha.ServicoJogo
 import com.jonasisaias.racha.dados.Config
 import com.jonasisaias.racha.dados.Dados
 import com.jonasisaias.racha.dados.FimDeJogo

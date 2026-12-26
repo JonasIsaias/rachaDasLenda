@@ -166,16 +166,18 @@ private fun Duplas(d: Dados) {
     Titulo("Melhores duplas")
     CartaoVidro {
         duplas.forEachIndexed { i, x ->
-            LinhaPar(i, "${d.nome(x.a)} e ${d.nome(x.b)}", "${x.vitorias} vitórias em ${x.jogos} jogos juntos", "${x.vitorias}")
+            LinhaPar(i, "${d.nome(x.a)} e ${d.nome(x.b)}", "${plural(x.vitorias, "vitória")} em ${plural(x.jogos, "jogo")} na mesma equipe", "${x.vitorias}")
         }
     }
     Titulo("Maiores rivais")
     CartaoVidro {
         rivais.forEachIndexed { i, x ->
-            LinhaPar(i, "${d.nome(x.perdedor)} perde para ${d.nome(x.vencedor)}", "${x.derrotas} derrotas em ${x.jogos} confrontos", "${x.derrotas}")
+            LinhaPar(i, "${d.nome(x.perdedor)} perde para ${d.nome(x.vencedor)}", "${plural(x.derrotas, "derrota")} em ${plural(x.jogos, "confronto")}", "${x.derrotas}")
         }
     }
 }
+
+private fun plural(n: Int, palavra: String) = "$n $palavra${if (n == 1) "" else "s"}"
 
 @Composable
 private fun LinhaPar(i: Int, titulo: String, detalhe: String, valor: String) {

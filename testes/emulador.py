@@ -148,6 +148,7 @@ assert registro("Vitória do Time 2"), "Não narrou o fim"
 
 # Tela apagada e celular em sono profundo: os avisos precisam acontecer mesmo assim.
 adb("logcat", "-c")
+sh("locksettings set-disabled false")
 tocar("Começar partida")
 inicio = time.time()
 sh("input keyevent 26"); time.sleep(2)
@@ -155,15 +156,22 @@ sh("dumpsys battery unplug"); sh("dumpsys deviceidle force-idle")
 esperar("Aviso de um minuto", 75)
 print("aviso de um minuto aos", round(time.time() - inicio), "s")
 sh("input keyevent 224"); time.sleep(2); foto("22-bloqueada")
+assert "Time 2 0 x 0 Time 4" in tela(), "Placar não aparece na tela bloqueada"
 sh("input keyevent 223"); time.sleep(1); sh("dumpsys deviceidle force-idle")
 esperar("Alarme de fim do tempo", 75)
 print("alarme aos", round(time.time() - inicio), "s")
 time.sleep(3)
 sh("input keyevent 224"); time.sleep(2); foto("23-bloqueada-fim")
 sh("dumpsys deviceidle unforce"); sh("dumpsys battery reset")
+tocar("Mais 1 minuto")
+assert ler()["atual"]["jogo"]["prorrogacaoMs"] > 0, "O botão da notificação não deu mais um minuto"
+time.sleep(1); foto("24-mais-um-minuto")
+tocar("Pausar")
+assert "ligadoEm" not in ler()["atual"]["jogo"], "O botão da notificação não pausou"
 sh("wm dismiss-keyguard"); time.sleep(1)
-abrir(); foto("24-tempo-esgotado")
-tocar("Finalizar"); time.sleep(1)
+abrir(); foto("25-pausado")
+tocar("Finalizar partida")
+time.sleep(1)
 r = ler()["atual"]
 assert len(r["partidas"]) == 5 and "vencedor" not in r["partidas"][-1], r["partidas"][-1]
 assert b"ServicoJogo" not in sh(f"dumpsys activity services {PACOTE}"), "O serviço não parou"
