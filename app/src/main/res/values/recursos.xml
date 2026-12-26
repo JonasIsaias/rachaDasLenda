@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Racha das Lendas</string>
+    <color name="fundo_icone">#0B5D3B</color>
+    <style name="Tema" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>

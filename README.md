@@ -1,0 +1,17 @@
+# Racha das Lendas (Android)
+
+App para organizar o racha de futsal. Funciona sem internet.
+
+## Gerar o APK
+
+1. Envie os arquivos para o repositório.
+2. Abra a aba **Actions** e espere o "Gerar APK" terminar.
+3. Baixe **RachaDasLendas-apk**, extraia e instale o `app-debug.apk` no celular.
+
+## Código
+
+- `dados/Regras.kt`: sorteio, fila, fim de jogo, empate e ranking (sem Android, com testes)
+- `dados/Json.kt`: formato salvo no aparelho e no backup
+- `ui/`: uma tela por arquivo
+
+A chave `app/debug.keystore` serve só para instalar direto no celular. Para a Play Store, crie outra e não a publique.
