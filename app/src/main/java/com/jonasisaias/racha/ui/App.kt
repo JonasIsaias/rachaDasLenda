@@ -218,7 +218,7 @@ private fun BarraAbas(atual: Aba, aoEscolher: (Aba) -> Unit, modifier: Modifier)
             drawRoundRect(Color(0x33FFFFFF), canto, gota, raio)
             drawRoundRect(
                 Brush.verticalGradient(listOf(Color(0x99FFFFFF), Color(0x1AFFFFFF))),
-                canto, gota, raio, Stroke(1.dp.toPx()),
+                canto, gota, raio, style = Stroke(1.dp.toPx()),
             )
         }.selectableGroup(),
     ) {
