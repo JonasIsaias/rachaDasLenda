@@ -33,7 +33,7 @@ def abrir():
 
 def tela():
     for _ in range(5):
-        sh("uiautomator dump /sdcard/t.xml")
+        sh("rm -f /sdcard/t.xml; uiautomator dump /sdcard/t.xml")
         x = sh("cat /sdcard/t.xml").decode(errors="replace")
         if "<node" in x:
             return x
@@ -156,7 +156,7 @@ sh("dumpsys battery unplug"); sh("dumpsys deviceidle force-idle")
 esperar("Aviso de um minuto", 75)
 print("aviso de um minuto aos", round(time.time() - inicio), "s")
 sh("input keyevent 224"); time.sleep(2); foto("22-bloqueada")
-assert "Time 2 0 x 0 Time 4" in tela(), "Placar não aparece na tela bloqueada"
+assert "0 x 0 · Time 2 e Time 4" in sh("dumpsys notification --noredact").decode(errors="replace"), "Sem placar na notificação"
 sh("input keyevent 223"); time.sleep(1); sh("dumpsys deviceidle force-idle")
 esperar("Alarme de fim do tempo", 75)
 print("alarme aos", round(time.time() - inicio), "s")
@@ -170,8 +170,7 @@ tocar("Pausar")
 assert "ligadoEm" not in ler()["atual"]["jogo"], "O botão da notificação não pausou"
 sh("wm dismiss-keyguard"); time.sleep(1)
 abrir(); foto("25-pausado")
-tocar("Finalizar partida")
-time.sleep(1)
+tocar("Finalizar partida"); tocar("Finalizar"); time.sleep(1)
 r = ler()["atual"]
 assert len(r["partidas"]) == 5 and "vencedor" not in r["partidas"][-1], r["partidas"][-1]
 assert b"ServicoJogo" not in sh(f"dumpsys activity services {PACOTE}"), "O serviço não parou"

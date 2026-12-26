@@ -87,7 +87,10 @@ class ServicoJogo : Service() {
             }
             PARAR -> pararAlarme()
             UM_MINUTO -> avisarUmMinuto(banco.dados)
-            FIM -> avisarFim(banco.dados)
+            FIM -> {
+                avisarFim(banco.dados)
+                mostrar(notificacao(banco.dados, r, jogo))
+            }
             else -> if (Regras.acabou(banco.dados.config, jogo, System.currentTimeMillis()) == null) pararAlarme()
         }
         banco.dados.atual?.jogo?.let { agendar(banco.dados, it) }
@@ -106,7 +109,7 @@ class ServicoJogo : Service() {
         .setSmallIcon(R.drawable.ic_notificacao).setContentTitle("Partida encerrada").build()
 
     private fun placar(r: Racha, j: Jogo) =
-        "${r.time(j.timeA)?.nome ?: "Time A"} ${j.placar(Lado.A)} x ${j.placar(Lado.B)} ${r.time(j.timeB)?.nome ?: "Time B"}"
+        "${j.placar(Lado.A)} x ${j.placar(Lado.B)} · ${r.time(j.timeA)?.nome ?: "Time A"} e ${r.time(j.timeB)?.nome ?: "Time B"}"
 
     private fun notificacao(d: Dados, r: Racha, j: Jogo): Notification {
         val agora = System.currentTimeMillis()
